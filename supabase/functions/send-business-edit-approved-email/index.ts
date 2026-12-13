@@ -99,17 +99,17 @@ Deno.serve(async request => {
     const siteUrl = (Deno.env.get("SITE_URL") || "https://teamlegacy2.vercel.app").replace(/\/$/, "");
     const declined = action === "rejected";
     const subject = declined
-      ? "Update on your ThankYouNext listing change request"
-      : "Your ThankYouNext listing changes were approved";
+      ? "Update on your thankyounext listing change request"
+      : "Your thankyounext listing changes were approved";
     const summary = declined
       ? `Your requested changes to listing ${code} were not approved. Your current listing remains unchanged.`
       : `Your requested changes to listing ${code} have been approved and are now live.`;
     const nextStep = declined
       ? "You can review your listing and submit a new edit request from your account."
-      : "View your updated listing on ThankYouNext.";
-    const text = `${summary}\n\n${nextStep}\n\nVisit ${siteUrl}.\n\nThankYouNext`;
+      : "View your updated listing on thankyounext.";
+    const text = `${summary}\n\n${nextStep}\n\nVisit ${siteUrl}.\n\nthankyounext`;
     const title = declined ? "Your edit request was not approved" : "Your listing changes are approved";
-    const html = `<div style="font-family:Arial,sans-serif;line-height:1.6;color:#173b3a;max-width:600px;margin:auto;padding:24px"><h1 style="font-size:24px">${title}</h1><p>${escapeHtml(summary)}</p><p>${escapeHtml(nextStep)}</p><p><a href="${escapeHtml(siteUrl)}" style="display:inline-block;background:#167f78;color:white;text-decoration:none;padding:12px 18px;border-radius:6px">View ThankYouNext</a></p><p style="color:#607674;font-size:13px">Thank you for listing with ThankYouNext.</p></div>`;
+    const html = `<div style="font-family:Arial,sans-serif;line-height:1.6;color:#173b3a;max-width:600px;margin:auto;padding:24px"><h1 style="font-size:24px">${title}</h1><p>${escapeHtml(summary)}</p><p>${escapeHtml(nextStep)}</p><p><a href="${escapeHtml(siteUrl)}" style="display:inline-block;background:#167f78;color:white;text-decoration:none;padding:12px 18px;border-radius:6px">View thankyounext</a></p><p style="color:#607674;font-size:13px">Thank you for listing with thankyounext.</p></div>`;
     const result = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: {
@@ -118,7 +118,7 @@ Deno.serve(async request => {
         "Idempotency-Key": `listing-edit-${action}/${deliveryLogId}`,
       },
       body: JSON.stringify({
-        from: "ThankYouNext <notifications@thankyounext.my>",
+        from: "thankyounext <notifications@thankyounext.my>",
         to: [recipient],
         subject,
         text,
