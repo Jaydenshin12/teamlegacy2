@@ -1153,5 +1153,7 @@
     refreshApprovalNotifications(true);
     refreshAdminReviewCounts();
   });
+  // Read by the guard at the bottom of index.html. Set last, so any error above leaves it unset.
+  window.thankyounextBackendReady = true;
 })();
 
