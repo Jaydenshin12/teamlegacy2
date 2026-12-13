@@ -170,6 +170,9 @@ const isOpen=b=>deals[b.id]&&deals[b.id].status==='revealed';
 /* Escape any text that came from users (sellers, buyers) before it goes into innerHTML. Hoisted so every script block can use it. */
 /* Demo matching (Matches, buyer "Interested" buttons, fit scores, demo chat/NDA) is switched off until it is built on Supabase. Set to true to bring it back. */
 var MATCHING_ENABLED=false;
+/* Buyer profiles and Browse buyers are switched off (the buyer_profiles data in Supabase is kept). Set to true to bring them back. */
+var BUYER_PROFILES_ENABLED=false;
+if(!BUYER_PROFILES_ENABLED)document.head.insertAdjacentHTML('beforeend','<style>.nb-buy,#buyerCta,#modebar .mu{display:none!important}</style>');
 function escHtml(t){return String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 const pubName=b=>isOpen(b)?b.name:`${b.anon||DESC[b.id-1]} in ${b.area}`;
 const refId=b=>b?.listingCode||'LG-'+(1000+b.id);
@@ -275,11 +278,13 @@ const BUYERS=[];
 let myProfile=null,bTab='browse',bInd='',bPrice='';
 let curPage='home';
 function route(){
+ if(!BUYER_PROFILES_ENABLED&&curPage==='buyers'){curPage='home';try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}}
  const b=curPage==='buyers';
  document.getElementById('homePage').hidden=b;document.getElementById('buyersPage').hidden=!b;
  if(b){renderBuyers();window.scrollTo(0,0)}else{renderMode()}
 }
 function go(p,anchor){
+ if(p==='buyers'&&!BUYER_PROFILES_ENABLED)p='home';
  curPage=p;route();
  try{history.replaceState(null,'',p==='buyers'?'#buyers':(anchor?'#'+anchor:location.pathname+location.search))}catch(e){}
  if(p==='home'){const el=anchor&&document.getElementById(anchor);el?el.scrollIntoView({behavior:'smooth'}):window.scrollTo({top:0,behavior:'smooth'})}
@@ -762,6 +767,7 @@ renderNav();refreshAll();if(curPage==='buyers')renderBuyers();
 function buyerRef(b){return 'BY-'+(2100+(b.id||0)*17)}
 /* Start (or continue) building a buyer profile: log in, verify identity, then fill in details */
 function startBuyerProfile(){
+ if(!BUYER_PROFILES_ENABLED)return;
  if(!user)return authModal('signup',startBuyerProfile);
  closeModal();go('buyers');setBTab('mine');
 }
