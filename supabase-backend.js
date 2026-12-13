@@ -935,6 +935,57 @@
   };
 
 
+  window.submitRejectedListingResubmission = async function (event, id) {
+    event.preventDefault();
+    const listing = businesses.find(item => String(item.id) === String(id));
+    if (!user || !listing || !listing.mine || !listing.dbId || listing.publicationStatus !== "rejected") {
+      return toast("Only the owner can resubmit a declined listing.");
+    }
+    const form = new FormData(event.target);
+    const businessName = String(form.get("name") || "").trim();
+    const industry = String(form.get("industry") || "").trim();
+    const state = String(form.get("location") || "").trim();
+    const area = String(form.get("area") || "").trim();
+    const revenue = Number(form.get("revenue"));
+    const profit = Number(form.get("profit"));
+    const askingPrice = Number(form.get("price"));
+    const yearsOperating = Number(form.get("age") || 0);
+    const employeeText = String(form.get("employees") || "").trim();
+    const employees = employeeText ? Number(employeeText) : null;
+    if (!businessName || !industry || !state || !area) return toast("Complete the business name, industry, state, and area.");
+    if (!Number.isFinite(revenue) || revenue <= 0 || !Number.isFinite(profit) ||
+        !Number.isFinite(askingPrice) || askingPrice <= 0 || !Number.isFinite(yearsOperating) || yearsOperating < 0 ||
+        (employees !== null && (!Number.isInteger(employees) || employees < 0))) {
+      return toast("Check the price, revenue, profit, years operating, and employees.");
+    }
+    const submitButton = event.submitter || event.target.querySelector('button[type="submit"]');
+    const previousLabel = submitButton?.textContent || "Submit revised listing for review";
+    if (submitButton) { submitButton.disabled = true; submitButton.textContent = "Submitting…"; }
+    try {
+      const { error } = await db.rpc("resubmit_rejected_business_listing", {
+        p_listing_id:listing.dbId,
+        p_business_name:businessName,
+        p_industry:industry,
+        p_state:state,
+        p_area:area,
+        p_asking_price:askingPrice,
+        p_annual_revenue:revenue,
+        p_annual_profit:profit,
+        p_employees:employees,
+        p_years_operating:yearsOperating,
+        p_description:String(form.get("desc") || "").trim()
+      });
+      if (error) return showError(error, "Could not resubmit this listing.");
+      try { await refreshListings(); } catch (refreshError) {
+        console.warn("The listing was resubmitted, but its status could not be refreshed.", refreshError);
+        return toast("Your revised listing was sent for review. Refresh the page to see its status.");
+      }
+      setModal("Listing resubmitted", '<div class="ok"><h2>Your revised listing is awaiting admin review</h2><p>Your existing photos and documents remain attached. We’ll show any new decision in My Listings.</p></div><button class="btn primary" style="width:100%" onclick="closeModal();openMyListings()">View my listings</button>');
+    } finally {
+      if (submitButton) { submitButton.disabled = false; submitButton.textContent = previousLabel; }
+    }
+  };
+
   window.openSupabaseListingFile = async function (path) {
     const { data, error } = await db.storage.from("seller-submissions").createSignedUrl(path, 300);
     if (error) return showError(error, "That file could not be opened.");
