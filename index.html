@@ -78,7 +78,7 @@ html{scroll-padding-top:100px}.modeswitch{display:flex;gap:6px;background:var(--
 <section class="section wrap" id="businesses" style="padding-top:10px"><div class="section-head"><div><div class="eyebrow">Marketplace</div><h2>Find a business succession opportunity</h2><p>Find a business that fits your budget, experience and goals.</p></div></div>
 <div class="listing-layout"><aside class="filters"><button class="btn mobile-filter-toggle" type="button" aria-controls="marketplaceFilters" aria-expanded="false" onclick="toggleMobileFilters(this)">Filter opportunities <span data-filter-toggle-label>Show filters</span></button><div id="marketplaceFilters" class="mobile-filter-content"><h3>Filter opportunities</h3><div class="filtergroup"><label>Keyword</label><input id="kw" placeholder="e.g. cafe, ecommerce" oninput="renderListings()"></div><div class="filtergroup"><label>Industry</label><select id="industry" onchange="renderListings()"><option value="">All industries</option></select></div><div class="filtergroup"><label>Location</label><select id="location" onchange="renderListings()"><option value="">All locations</option><option value="Klang Valley">Klang Valley (KL + Selangor)</option><option>Kuala Lumpur</option><option>Selangor</option><option>Penang</option><option>Johor</option><option>Melaka</option></select></div><div class="filtergroup"><label>Maximum asking price (RM)</label><input id="maxPrice" type="number" placeholder="Any price" oninput="renderListings()"></div><div class="filtergroup"><label>Minimum annual revenue (RM)</label><input id="minRevenue" type="number" placeholder="Any revenue" oninput="renderListings()"></div><button class="btn" style="width:100%" onclick="resetFilters()">Reset filters</button></div></aside>
 <div><div class="toolbar"><span id="resultCount" style="font-size:14px;color:var(--muted)"></span><select id="sort" onchange="renderListings()"><option value="featured">Recommended</option><option value="priceLow">Price: low to high</option><option value="priceHigh">Price: high to low</option><option value="revenueHigh">Revenue: high to low</option><option value="newest">Recently added</option></select></div><div class="listings" id="listings"></div></div></div></section>
-<section class="section wrap" id="how"><div class="section-head"><div><div class="eyebrow">Simple and transparent</div><h2>How thankyounext works</h2><p>Designed to help buyers and business owners take the next step with confidence.</p></div></div><div class="steps"><div class="step"><div class="num">1</div><h3>Discover</h3><p>Browse opportunities, compare businesses, and save listings that match your criteria.</p></div><div class="step"><div class="num">2</div><h3>Connect</h3><p>Send an inquiry or request more information. Owners can choose what to share. When buyer and seller both show interest, it is a match.</p></div><div class="step"><div class="num">3</div><h3>Explore the deal</h3><p>Continue discussions, conduct due diligence, and work toward a transaction with professional support.</p></div></div></section>
+<section class="section wrap" id="how"><div class="section-head"><div><div class="eyebrow">Simple and transparent</div><h2>How thankyounext works</h2><p>Designed to help buyers and business owners take the next step with confidence.</p></div></div><div class="steps"><div class="step"><div class="num">1</div><h3>Discover</h3><p>Browse opportunities, compare businesses, and save listings that match your criteria.</p></div><div class="step"><div class="num">2</div><h3>Connect</h3><p>Send an inquiry or request more information. Owners can choose what to share.</p></div><div class="step"><div class="num">3</div><h3>Explore the deal</h3><p>Continue discussions, conduct due diligence, and work toward a transaction with professional support.</p></div></div></section>
 <section class="section wrap" id="sell"><div class="banner"><div><div class="eyebrow">For business owners</div><h2>Planning your business succession?</h2><p>Connect with potential successors through a confidential process.</p></div><button class="btn primary" onclick="openModal('sell')">Find a successor →</button></div></section>
 <section class="section wrap" id="buyerCta" style="padding-top:0"><div class="banner"><div><div class="eyebrow">For buyers</div><h2>Looking to buy a business?</h2><p>Build a confidential buyer profile. Sellers see only your background, budget and interests, never your name.</p></div><button class="btn primary" onclick="startBuyerProfile()">Build buyer profile →</button></div></section>
 </div>
@@ -168,6 +168,8 @@ const DESC=("Specialty Café|Pet Grooming Studio|E-commerce Homeware Brand|Learn
 const deals={};
 const isOpen=b=>deals[b.id]&&deals[b.id].status==='revealed';
 /* Escape any text that came from users (sellers, buyers) before it goes into innerHTML. Hoisted so every script block can use it. */
+/* Demo matching (Matches, buyer "Interested" buttons, fit scores, demo chat/NDA) is switched off until it is built on Supabase. Set to true to bring it back. */
+var MATCHING_ENABLED=false;
 function escHtml(t){return String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 const pubName=b=>isOpen(b)?b.name:`${b.anon||DESC[b.id-1]} in ${b.area}`;
 const refId=b=>b?.listingCode||'LG-'+(1000+b.id);
@@ -308,7 +310,7 @@ function renderBuyers(){
   if(!user){el.innerHTML=head+`<div class="pform"><h3 style="margin-top:0">Log in to create your buyer profile</h3><p style="color:var(--muted)">Tell sellers your budget and the industries you want so the right businesses come to you.</p><button class="btn primary" onclick="authModal('signup',()=>setBTab('mine'))">Sign up / Log in</button></div>`;return}
   const m=myProfile||{name:dispName(),head:'',locs:[],min:'',max:'',inds:[],exp:'First-time',fund:'Self-funded',time:'3–6 months',about:'',visible:false};
   const sel=(n,arr,v)=>`<select name="${n}">${arr.map(x=>`<option ${x===v?'selected':''}>${x}</option>`).join('')}</select>`;
-  const status=myProfile?`<div class="pform" style="margin-bottom:14px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap"><div><b>${myProfile.visible?'🌐 Your profile is public':'🔒 Your profile is private'}</b><div class="sub" style="font-size:13px;color:var(--muted);margin-top:3px">${myProfile.visible?'Sellers can find it in Browse buyers.':'Only you can see it. A seller sees it only if you express interest in their listing.'}</div></div><button type="button" class="btn ${myProfile.visible?'':'primary'}" onclick="toggleProfileVisibility()">${myProfile.visible?'Make private':'Publish to public'}</button></div>`:'';
+  const status=myProfile?`<div class="pform" style="margin-bottom:14px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap"><div><b>${myProfile.visible?'🌐 Your profile is public':'🔒 Your profile is private'}</b><div class="sub" style="font-size:13px;color:var(--muted);margin-top:3px">${myProfile.visible?'Sellers can find it in Browse buyers.':'Only you can see it.'}</div></div><button type="button" class="btn ${myProfile.visible?'':'primary'}" onclick="toggleProfileVisibility()">${myProfile.visible?'Make private':'Publish to public'}</button></div>`:'';
   el.innerHTML=head+status+`<form class="pform" onsubmit="saveProfile(event)"><div class="disclaimer">Demo only: your profile is kept in this page session and not stored.</div><div class="lockbox open" style="margin-bottom:12px"><b>🔒 Your identity stays confidential</b><p class="note">Sellers see only a buyer reference (for example ${buyerRef(Object.assign({id:0},m))}), your background, budget and interests. Your name is never shown to them.</p></div><div class="formgrid">
   <label>Your name <small style="font-weight:400;color:var(--muted)">(confidential, never shown to sellers)</small><input name="name" required value="${esc(m.name)}"></label><label>Background headline <small style="font-weight:400;color:var(--muted)">(shown to sellers)</small><input name="head" required maxlength="60" placeholder="e.g. First-time buyer, ex-F&B manager" value="${esc(m.head)}"></label>
   <label>Minimum budget (RM)<input name="min" type="number" required min="0" value="${m.min}" placeholder="150000"></label><label>Maximum budget (RM)<input name="max" type="number" required min="0" value="${m.max}" placeholder="400000"></label>
@@ -590,6 +592,7 @@ function openMatches(){
 const _renderNav=renderNav;
 renderNav=function(){
  _renderNav();
+ if(!MATCHING_ENABLED)return;
  if(user&&user.role==='Admin')return;
  const n=newMatchCount();
  document.getElementById('navAuth').insertAdjacentHTML('afterbegin',`<button class="btn small" onclick="openMatches()">🤝 Matches${n?` <span style="background:#d94c63;color:#fff;border-radius:99px;padding:1px 7px;font-size:11px;margin-left:3px">${n}</span>`:''}</button>`);
@@ -597,7 +600,7 @@ renderNav=function(){
 // 2) Fit badge on business cards
 const _card=card;
 card=function(b){
- let h=_card(b);if(b.mine)return h;
+ let h=_card(b);if(b.mine||!MATCHING_ENABLED)return h;
  const r=matches[mkey(b.id,0)];let pill='';
  if(r&&r.matched)pill='<span class="badge" style="background:#fdeaee;color:#d94c63">🤝 Matched</span>';
  else if(myProfile)pill=fitPill(fitScore(myProfile,b).score,'fit with your profile');
@@ -627,7 +630,7 @@ ndaPanel=function(b){
 // 4) Fit badge + "Interested" button on buyer cards
 const _bCard=bCard;
 bCard=function(b,mine){
- let h=_bCard(b,mine);if(mine)return h;
+ let h=_bCard(b,mine);if(mine||!MATCHING_ENABLED)return h;
  const L=myListings(),recs=L.map(l=>matches[mkey(l.id,b.id)]).filter(Boolean);
  const best=L.length?Math.max(...L.map(l=>fitScore(b,l).score)):null;
  const m=recs.find(r=>r.matched),p=recs.find(r=>r.sellerSaid);
@@ -737,7 +740,7 @@ card=function(b){
  const h=_card_v(b);
  let badge;
  if(b.mine){badge=b.dv==='verified'?vBadge(true,'Verified business'):vBadge(false,'Business documents under review')}
- else badge=vBadge(true,'Verified seller');
+ else return h; // No seller verification exists yet, so don't claim one.
  return h.replace('<div class="card-foot">',`<div style="margin-top:8px">${badge}</div><div class="card-foot">`);
 };
 const _bCard_v=bCard;
