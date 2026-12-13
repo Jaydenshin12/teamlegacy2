@@ -703,8 +703,56 @@
     const rejectedCards = (rejectedRows || []).filter(row => String(declineNoteById.get(row.id) || "").trim()).map(row => `<div class="sumbox"><div><b>${escapeHtml(row.listing_code || row.id)}</b><span>${escapeHtml(row.industry)} · ${escapeHtml(row.area)}, ${escapeHtml(row.state)}</span></div><p style="margin:8px 0;color:var(--muted)">Feedback saved: ${escapeHtml(declineNoteById.get(row.id))}</p><button class="btn small" onclick="sendDeclineEmailForListing('${escapeHtml(row.id)}')">Send decline email</button></div>`).join("");
     const body = (pendingCards || "<p>No listing submissions are waiting for review.</p>") +
       (approvedCards ? `<h3 style="margin-top:22px">Recently approved · resend email</h3>${approvedCards}` : "") +
-      (rejectedCards ? `<h3 style="margin-top:22px">Recently declined · resend email</h3>${rejectedCards}` : "");
+      (rejectedCards ? `<h3 style="margin-top:22px">Recently declined · resend email</h3>${rejectedCards}` : "") +
+      '<div style="margin-top:20px;padding-top:14px;border-top:1px solid var(--line)"><button class="btn small" onclick="openAdminEmailHistory()">Email delivery history</button></div>';
     setModal("Business approvals", body);
+  };
+
+  window.openAdminEmailHistory = async function () {
+    if (!admin) return toast("Administrator access is required.");
+    const { data, error } = await db.from("email_delivery_logs")
+      .select("id,listing_code,email_type,status,error_message,created_at,listing_id,edit_request_id")
+      .order("created_at", { ascending:false }).limit(30);
+    if (error) return showError(error, "Could not load email delivery history.");
+    const label = {
+      listing_approved:"Listing approved",
+      listing_rejected:"Listing declined",
+      edit_approved:"Listing edit approved",
+      edit_rejected:"Listing edit declined"
+    };
+    const statusLabel = status => status === "accepted" ? "Accepted by provider" : status === "failed" ? "Failed" : "Sending";
+    const statusColor = status => status === "accepted" ? "#167f58" : status === "failed" ? "#b42318" : "#9a6700";
+    const cards = (data || []).map(item => \`<div class="sumbox" style="margin-bottom:10px">
+      <div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start">
+        <div><b>\${escapeHtml(item.listing_code || "Listing")}</b><span>\${escapeHtml(label[item.email_type] || item.email_type)} · \${new Date(item.created_at).toLocaleString()}</span></div>
+        <b style="color:\${statusColor(item.status)};white-space:nowrap">\${statusLabel(item.status)}</b>
+      </div>
+      \${item.error_message ? \`<p style="margin:8px 0;color:#8a3530;overflow-wrap:anywhere">\${escapeHtml(String(item.error_message).slice(0,500))}</p>\` : ""}
+      \${item.status === "failed" ? \`<button class="btn small" onclick="retryAdminEmailDelivery('\${escapeHtml(item.id)}')">Retry email</button>\` : ""}
+    </div>\`).join("");
+    setModal("Email delivery history", \`<p style="color:var(--muted);margin-top:0">Latest 30 attempts. “Accepted by provider” means Resend accepted the message; it does not confirm inbox delivery.</p>\${cards || "<p>No email attempts have been recorded yet.</p>"}<button class="btn" style="width:100%;margin-top:10px" onclick="adminListingQueue()">Back to business approvals</button>\`);
+  };
+
+  window.retryAdminEmailDelivery = async function (logId) {
+    if (!admin) return toast("Administrator access is required.");
+    const { data: item, error } = await db.from("email_delivery_logs")
+      .select("id,listing_id,edit_request_id,email_type,status").eq("id", logId).maybeSingle();
+    if (error) return showError(error, "Could not look up this email attempt.");
+    if (!item || item.status !== "failed") return toast("Only failed email attempts can be retried.");
+    let functionName = "", body = {};
+    if (item.email_type === "listing_approved") {
+      functionName = "send-listing-approved-email"; body = { listingId:item.listing_id };
+    } else if (item.email_type === "listing_rejected") {
+      functionName = "send-listing-declined-email"; body = { listingId:item.listing_id };
+    } else if (item.email_type === "edit_approved" || item.email_type === "edit_rejected") {
+      functionName = "send-business-edit-approved-email";
+      body = { requestId:item.edit_request_id, action:item.email_type === "edit_rejected" ? "rejected" : "approved" };
+    } else return toast("This email type cannot be retried from the history.");
+    if (!confirm("Retry this email to the seller?")) return;
+    const { error: sendError } = await db.functions.invoke(functionName, { body });
+    if (sendError) return toast(await functionErrorMessage(sendError, "Could not resend the email."));
+    toast("Email retry completed.");
+    await window.openAdminEmailHistory();
   };
 
   submitBusinessEdit = async function (event, id) {
