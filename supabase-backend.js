@@ -145,21 +145,24 @@
   async function refreshListings() {
     const rows = await loadDatabaseListings();
     const ids = rows.map(row => row.id);
-    let privateRows = [], files = [];
+    let privateRows = [], files = [], reviewNotes = [];
     if (user && ids.length) {
-      const [{ data: p, error: pe }, { data: f, error: fe }] = await Promise.all([
+      const [{ data: p, error: pe }, { data: f, error: fe }, { data: n, error: ne }] = await Promise.all([
         db.from("business_listing_private").select("listing_id,business_name").in("listing_id", ids),
-        db.from("listing_files").select("listing_id,file_kind,document_kind,storage_path,original_name").in("listing_id", ids)
+        db.from("listing_files").select("listing_id,file_kind,document_kind,storage_path,original_name").in("listing_id", ids),
+        db.from("business_listing_review_notes").select("listing_id,admin_note").in("listing_id", ids)
       ]);
       if (pe) throw pe;
       if (fe) throw fe;
-      privateRows = p || []; files = f || [];
+      if (ne) throw ne;
+      privateRows = p || []; files = f || []; reviewNotes = n || [];
     } else if (ids.length) {
       const { data, error } = await db.from("listing_files").select("listing_id,file_kind,storage_path,original_name").in("listing_id", ids).eq("file_kind", "photo");
       if (error) throw error;
       files = data || [];
     }
     const privateById = new Map(privateRows.map(row => [row.listing_id, row]));
+    const reviewNoteById = new Map(reviewNotes.map(row => [row.listing_id, row.admin_note]));
     const fileGroups = new Map();
     files.forEach(file => { const group = fileGroups.get(file.listing_id) || []; group.push(file); fileGroups.set(file.listing_id, group); });
     const photoFiles = files.filter(file => file.file_kind === "photo");
@@ -172,7 +175,7 @@
     const mapped = rows.map((row, i) => {
       const p = privateById.get(row.id), photos = (fileGroups.get(row.id) || []).filter(file => file.file_kind === "photo").map(file => ({ name:file.original_name, url:photoUrls.get(file.storage_path), storage_path:file.storage_path })).filter(file => file.url);
       return {
-        id: -(i + 1), dbId: row.id, listingCode:row.listing_code, contactedAt:contactedListingIds.get(row.id) || null, name: p?.business_name || row.anonymous_title,
+        id: -(i + 1), dbId: row.id, listingCode:row.listing_code, ownerId:row.owner_id, adminNote:reviewNoteById.get(row.id) || "", contactedAt:contactedListingIds.get(row.id) || null, name: p?.business_name || row.anonymous_title,
         anon: `${row.industry} business`, industry: row.industry, location: row.state, area: row.area,
         price: Number(row.asking_price), revenue: Number(row.annual_revenue), profit: Number(row.annual_profit),
         employees: row.employees ?? "N/A", age: Number(row.years_operating), tag: row.publication_status === "approved" ? "New listing" : "Pending review",
@@ -897,8 +900,11 @@
     if (!admin) return toast("Administrator access is required.");
     if (!confirm("Decline this business edit request?")) return;
     toast("Saving decline…");
+    const adminNote = window.prompt("Add feedback for the seller about this edit request:", "");
+    if (adminNote === null) return;
+    if (!adminNote.trim()) return toast("Please add a short reason so the seller knows what to change.");
     const { error } = await db.rpc("review_business_listing_edit", {
-      p_request_id:requestId, p_action:"reject", p_admin_note:""
+      p_request_id:requestId, p_action:"reject", p_admin_note:adminNote.trim()
     });
     if (error) return showError(error, "Could not decline this edit request.");
     toast("Edit declined. Updating the review list and sending the owner an email…");
@@ -938,10 +944,17 @@
   rejectBusinessListing = async function (id) {
     if (!admin) return toast("Administrator access is required.");
     const listing = businesses.find(b => String(b.id) === String(id)); if (!listing) return;
+    const adminNote = window.prompt("Add feedback for the seller about this listing:", "");
+    if (adminNote === null) return;
+    if (!adminNote.trim()) return toast("Please add a short reason so the seller knows what to change.");
     toast("Saving decline…");
+    const { error:noteError } = await db.from("business_listing_review_notes").upsert({
+      listing_id:listing.dbId, owner_id:listing.ownerId, admin_note:adminNote.trim(), updated_at:new Date().toISOString()
+    });
+    if (noteError) return showError(noteError, "Could not save seller feedback.");
     const { error } = await db.from("business_listings").update({ publication_status:"rejected", updated_at:new Date().toISOString() }).eq("id", listing.dbId);
     if (error) return showError(error, "Could not decline listing.");
-    toast("Listing declined. Updating the review list…");
+    toast("Listing declined with seller feedback. Updating the review list…");
     adminListingQueue().catch(error => {
       console.warn("Could not refresh the listing review list.", error);
       toast("Listing declined. Refresh the review list to see the latest items.");
