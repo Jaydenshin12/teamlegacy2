@@ -241,7 +241,7 @@ function renderNav(){
  if(navLinks)navLinks.style.display=isAdmin?'none':'';
  document.getElementById('navAuth').innerHTML=user
   ?isAdmin?`<button class="btn small admin-account" onclick="myAccount()">Account</button><button class="btn small admin-logout" onclick="logout()">Log out</button>`
-   :`${isSeller?'<button class="btn small" onclick="openMyListings()">My Listings</button>':''}${isBuyer?'<button class="btn small" onclick="openMyInterests()">My Interests</button>':''}<button class="btn small nb-sell" onclick="openModal('sell')">Find a successor</button><button class="btn small nb-buy" onclick="startBuyerProfile()">Build buyer profile</button><button class="btn small" onclick="myAccount()">Account</button><button class="btn small" onclick="logout()">Log out</button>`
+   :`<button class="btn small nb-sell" onclick="openModal('sell')">Find a successor</button>${isSeller?'<button class="btn small" onclick="openMyListings()">My Listings</button>':''}${isBuyer?'<button class="btn small" onclick="openMyInterests()">My Interests</button>':''}<button class="btn small nb-buy" onclick="startBuyerProfile()">Build buyer profile</button><button class="btn small" onclick="myAccount()">Account</button><button class="btn small" onclick="logout()">Log out</button>`
   :`<button class="btn small nb-sell" onclick="openModal('sell')">Find a successor</button><button class="btn small nb-buy" onclick="startBuyerProfile()">Build buyer profile</button><button class="btn small" onclick="authModal('login')">Log in</button><button class="btn small" onclick="authModal('signup')">Sign up</button>`;
 }
 function logout(){user=null;renderNav();closeModal();toast('Logged out')}
