@@ -438,7 +438,7 @@
     if (password !== confirmation) return toast("The passwords do not match.");
     const { error } = await db.auth.updateUser({ password });
     if (error) return showError(error, "Could not update your password.");
-    setModal("Password updated", '<p>Your password has been changed. You can now log in with your new password.</p><button class="btn primary" style="width:100%" onclick="closeModal()">Done</button>');
+    setModal("Password updated", '<p>Your new password is saved. You are now signed in.</p><button class="btn primary" style="width:100%" onclick="closeModal()">Done</button>');
   };
 
   logout = async function () {
