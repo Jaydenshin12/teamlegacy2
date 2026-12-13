@@ -381,6 +381,7 @@
         <label class="full">Password<span style="display:block;position:relative;margin-top:6px"><input name="pw" type="password" required minlength="8" autocomplete="${signup ? "new-password" : "current-password"}" style="margin:0;padding-right:46px"><button type="button" aria-label="Show password" aria-pressed="false" onclick="toggleAuthPasswordVisibility(this)" style="position:absolute;right:5px;top:50%;transform:translateY(-50%);display:grid;place-items:center;width:36px;height:36px;padding:0;border:0;border-radius:6px;background:transparent;color:var(--muted)"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2.5 12s3.2-7 9.5-7 9.5 7 9.5 7-3.2 7-9.5 7-9.5-7-9.5-7Z"/><circle cx="12" cy="12" r="3"/></svg></button></span></label>
         ${signup ? '<label class="full">I am a<select name="role"><option>Buyer</option><option>Seller</option><option>Both</option></select></label>' : ""}
       </div><button class="btn primary" style="margin-top:16px;width:100%">${signup ? "Create account" : "Log in"}</button>
+      ${signup ? "" : '<p style="text-align:center;font-size:13px;margin:12px 0 0"><a href="#" style="color:var(--teal);font-weight:700" onclick="openForgotPassword();return false">Forgot password?</a></p>'}
       <p style="text-align:center;font-size:13px;color:var(--muted);margin:14px 0 0">${signup ? "Already registered?" : "New to thankyounext?"} <a href="#" style="color:var(--teal);font-weight:700" onclick="authModal('${signup ? "login" : "signup"}',window._next);return false">${signup ? "Log in" : "Create an account"}</a></p></form>`);
   };
 
@@ -399,6 +400,45 @@
     const next = window._next; window._next = null; closeModal(); toast(signup ? "Account created." : "Welcome back.");
     try { await refreshListings(); await refreshBuyerProfiles(); } catch (error) { showError(error, "Signed in, but your marketplace data could not be loaded."); }
     if (next) next();
+  };
+
+  window.openForgotPassword = function () {
+    const currentEmail = document.querySelector("#modalContent input[name=email]")?.value || "";
+    setModal("Reset your password",
+      '<p style="color:var(--muted);margin-top:0">Enter the email address for your account and we’ll send a password reset link.</p>' +
+      '<form onsubmit="sendPasswordReset(event)"><label style="display:block;font-size:13px;font-weight:700;color:var(--muted)">Email address' +
+      '<input name="email" type="email" required autocomplete="email" value="' + escapeHtml(currentEmail) + '" style="width:100%;padding:12px;margin-top:6px;border:1px solid var(--line);border-radius:8px"></label>' +
+      '<button class="btn primary" style="width:100%;margin-top:16px">Send reset link</button>' +
+      '<p style="text-align:center;font-size:13px;margin:14px 0 0"><a href="#" style="color:var(--teal);font-weight:700" onclick="authModal(\'login\',window._next);return false">Back to log in</a></p></form>');
+  };
+
+  window.sendPasswordReset = async function (event) {
+    event.preventDefault();
+    const email = String(new FormData(event.target).get("email") || "").trim();
+    const { error } = await db.auth.resetPasswordForEmail(email, { redirectTo:location.origin });
+    if (error) return showError(error, "Could not send a password reset link.");
+    setModal("Check your email", '<p>If an account exists for that email, a password reset link will arrive shortly. Check your inbox and spam folder.</p><button class="btn primary" style="width:100%" onclick="closeModal()">Done</button>');
+  };
+
+  window.openPasswordRecoveryForm = function () {
+    setModal("Choose a new password",
+      '<p style="color:var(--muted);margin-top:0">Choose a new password with at least 8 characters.</p>' +
+      '<form onsubmit="saveRecoveredPassword(event)">' +
+      '<label style="display:block;font-size:13px;font-weight:700;color:var(--muted)">New password<input name="password" type="password" required minlength="8" autocomplete="new-password" style="width:100%;padding:12px;margin-top:6px;border:1px solid var(--line);border-radius:8px"></label>' +
+      '<label style="display:block;font-size:13px;font-weight:700;color:var(--muted);margin-top:12px">Confirm new password<input name="confirm_password" type="password" required minlength="8" autocomplete="new-password" style="width:100%;padding:12px;margin-top:6px;border:1px solid var(--line);border-radius:8px"></label>' +
+      '<button class="btn primary" style="width:100%;margin-top:16px">Save new password</button></form>');
+  };
+
+  window.saveRecoveredPassword = async function (event) {
+    event.preventDefault();
+    const form = new FormData(event.target);
+    const password = String(form.get("password") || "");
+    const confirmation = String(form.get("confirm_password") || "");
+    if (password.length < 8) return toast("Use at least 8 characters for your password.");
+    if (password !== confirmation) return toast("The passwords do not match.");
+    const { error } = await db.auth.updateUser({ password });
+    if (error) return showError(error, "Could not update your password.");
+    setModal("Password updated", '<p>Your password has been changed. You can now log in with your new password.</p><button class="btn primary" style="width:100%" onclick="closeModal()">Done</button>');
   };
 
   logout = async function () {
@@ -948,8 +988,9 @@
     renderBuyers();
   };
 
-  db.auth.onAuthStateChange((_event, session) => {
+  db.auth.onAuthStateChange((event, session) => {
     setTimeout(async () => {
+      if (event === "PASSWORD_RECOVERY") window.openPasswordRecoveryForm();
       try { await loadIdentity(session?.user || null); await Promise.all([refreshListings(),refreshBuyerProfiles(),refreshBuyerListingInterests(),refreshApprovalNotifications()]); }
       catch (error) { showError(error, "Could not connect to the marketplace database."); }
     }, 0);
