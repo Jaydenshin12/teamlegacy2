@@ -722,15 +722,15 @@
     };
     const statusLabel = status => status === "accepted" ? "Accepted by provider" : status === "failed" ? "Failed" : "Sending";
     const statusColor = status => status === "accepted" ? "#167f58" : status === "failed" ? "#b42318" : "#9a6700";
-    const cards = (data || []).map(item => \`<div class="sumbox" style="margin-bottom:10px">
+    const cards = (data || []).map(item => `<div class="sumbox" style="margin-bottom:10px">
       <div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start">
-        <div><b>\${escapeHtml(item.listing_code || "Listing")}</b><span>\${escapeHtml(label[item.email_type] || item.email_type)} · \${new Date(item.created_at).toLocaleString()}</span></div>
-        <b style="color:\${statusColor(item.status)};white-space:nowrap">\${statusLabel(item.status)}</b>
+        <div><b>${escapeHtml(item.listing_code || "Listing")}</b><span>${escapeHtml(label[item.email_type] || item.email_type)} · ${new Date(item.created_at).toLocaleString()}</span></div>
+        <b style="color:${statusColor(item.status)};white-space:nowrap">${statusLabel(item.status)}</b>
       </div>
-      \${item.error_message ? \`<p style="margin:8px 0;color:#8a3530;overflow-wrap:anywhere">\${escapeHtml(String(item.error_message).slice(0,500))}</p>\` : ""}
-      \${item.status === "failed" ? \`<button class="btn small" onclick="retryAdminEmailDelivery('\${escapeHtml(item.id)}')">Retry email</button>\` : ""}
-    </div>\`).join("");
-    setModal("Email delivery history", \`<p style="color:var(--muted);margin-top:0">Latest 30 attempts. “Accepted by provider” means Resend accepted the message; it does not confirm inbox delivery.</p>\${cards || "<p>No email attempts have been recorded yet.</p>"}<button class="btn" style="width:100%;margin-top:10px" onclick="adminListingQueue()">Back to business approvals</button>\`);
+      ${item.error_message ? `<p style="margin:8px 0;color:#8a3530;overflow-wrap:anywhere">${escapeHtml(String(item.error_message).slice(0,500))}</p>` : ""}
+      ${item.status === "failed" ? `<button class="btn small" onclick="retryAdminEmailDelivery('${escapeHtml(item.id)}')">Retry email</button>` : ""}
+    </div>`).join("");
+    setModal("Email delivery history", `<p style="color:var(--muted);margin-top:0">Latest 30 attempts. “Accepted by provider” means Resend accepted the message; it does not confirm inbox delivery.</p>${cards || "<p>No email attempts have been recorded yet.</p>"}<button class="btn" style="width:100%;margin-top:10px" onclick="adminListingQueue()">Back to business approvals</button>`);
   };
 
   window.retryAdminEmailDelivery = async function (logId) {
