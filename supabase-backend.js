@@ -206,6 +206,7 @@
       });
     }
     businesses.splice(0, businesses.length, ...mapped);
+    window.thankyounextListingsLoaded = true;
     refreshAll();
     if (typeof renderMode === "function") renderMode();
   }
