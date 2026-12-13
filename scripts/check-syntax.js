@@ -10,7 +10,7 @@ const path = require("path");
 const vm = require("vm");
 
 const root = path.join(__dirname, "..");
-const jsFiles = ["supabase-config.js", "supabase-backend.js"];
+const jsFiles = ["supabase-config.js", "supabase-backend.js", "tutorial.js"];
 let failures = 0;
 
 function check(label, code) {

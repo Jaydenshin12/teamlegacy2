@@ -27,46 +27,38 @@ html{scroll-padding-top:100px}.modeswitch{display:flex;gap:6px;background:var(--
 :root{--navy:#071b46;--blue:#123f79;--teal:#b98227;--mint:#fff5e4;--ink:#102454;--muted:#65738d;--line:#e4e8ef;--bg:#f8fafc}
 .brand{color:#071b46;letter-spacing:2px}.brand span{color:#b98227}
 .topbar{height:70px}.navlinks{font-size:13px;color:#15264d}
-.hero{padding:32px 0 30px;background:linear-gradient(90deg,#071b46ee,#071b46aa),linear-gradient(120deg,#102f49,#1d5978);background-image:linear-gradient(90deg,#071b46ee 0%,#071b46aa 60%,#071b46aa 100%),url('https://images.unsplash.com/photo-1519509416074-4633c1c8f6c9?auto=format&fit=crop&w=1800&q=80);background-size:cover;background-position:center}
-.hero h1{font-size:38px;letter-spacing:-.5px}.hero p{font-size:15px}
-.hero .eyebrow{color:#e5bd71}.hero-tags{display:none}
-.searchbox{max-width:none;grid-template-columns:1fr auto;box-shadow:none;background:transparent;padding:0;margin-top:12px}
-.searchbox input{background:white;border-radius:8px}.searchbox select{display:none}.searchbox .btn{background:#0a214d;border-color:#0a214d}
-.section{padding:28px 0}.section-head h2{font-size:23px}
-#featured{display:none}.section:has(#featured){display:none}
-.listing-layout{grid-template-columns:230px minmax(0,1fr);gap:22px}
-.filters{border-radius:8px;padding:16px;box-shadow:none;top:88px}
-.filters h3{font-size:16px}.filtergroup{margin-bottom:13px}
-.listings{grid-template-columns:repeat(5,minmax(0,1fr));gap:14px}
-.card{border-radius:6px;box-shadow:none;overflow:hidden}
-.card:hover{transform:none;box-shadow:0 5px 15px #10245410}
-.photo{height:145px;background:#dce8ee}
-.photo img{object-fit:cover}
-.photo .imgfallback{display:none;background:linear-gradient(135deg,#dbe7ef,#b8d0de);}
-.flag{top:8px;left:8px;border-radius:4px;padding:5px 7px;color:#fff;background:#2458a7;font-size:10px}
-.heart{right:8px;top:8px;width:29px;height:29px;font-size:17px}
-.card-body{padding:11px}
-.meta{font-size:10px;gap:4px}.card h3{font-size:13px;margin:6px 0;min-height:34px}
-.location{font-size:10px;min-height:25px}
-.price{font-size:16px;margin:10px 0}
-.metrics{padding-top:9px;gap:4px}.metric small{font-size:9px}.metric strong{font-size:10px}
-.card-foot{margin-top:10px}.badge{font-size:9px;padding:4px 6px}.btn.small{padding:6px 8px;font-size:10px}
-.toolbar select{font-size:12px}.resultCount{font-size:12px}
-#how{padding-top:32px}
-.banner{border-radius:8px;background:#fff8ed;border:1px solid #f0e1c5}
-.footer{background:#fff;color:#102454;border-top:1px solid var(--line)}.footer small{color:#65738d}
-@media(max-width:1200px){.listings{grid-template-columns:repeat(3,minmax(0,1fr))}}
-@media(max-width:850px){.listing-layout{grid-template-columns:1fr}.filters{position:static}.listings{grid-template-columns:repeat(2,minmax(0,1fr))}.hero h1{font-size:30px}}
-@media(max-width:560px){.listings{grid-template-columns:1fr}.hero{padding:30px 0}.hero h1{font-size:29px}.photo{height:190px}}
-#navAuth{flex-wrap:wrap;justify-content:flex-end}#navAuth .btn{white-space:nowrap}#navAuth .nb-sell{background:var(--navy);border-color:var(--navy);color:#fff}#navAuth .nb-buy{background:#fff;border-color:var(--navy);color:var(--navy)}
-
+.hero{padding:32px 0 30px;background:linear-gradient(90deg,#071b46ee,#071b46aa),linear-gradient(120deg,#102f49,#1d5978)}
+</style>
+<style>
+/* Onboarding tour + guides (tutorial.js) */
+.tyn-tour-blocker{position:fixed;inset:0;z-index:9998;background:transparent}
+.tyn-tour-ring{position:fixed;z-index:9999;border-radius:12px;box-shadow:0 0 0 3px var(--teal),0 0 0 9999px rgba(10,28,46,.62);pointer-events:none;transition:top .2s,left .2s,width .2s,height .2s}
+.tyn-tour-pop{position:fixed;z-index:10000;background:#fff;color:var(--ink);border-radius:14px;padding:18px 18px 14px;box-shadow:0 18px 50px rgba(0,0,0,.28);max-width:calc(100vw - 24px);box-sizing:border-box}
+.tyn-tour-pop h3{margin:4px 0 6px;font-size:18px;color:var(--navy);line-height:1.25}
+.tyn-tour-pop p{margin:0 0 14px;font-size:14px;line-height:1.55;color:var(--ink)}
+.tyn-tour-count{font-size:12px;font-weight:700;letter-spacing:.3px;color:var(--muted);text-transform:uppercase}
+.tyn-tour-actions{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.tyn-tour-actions span{display:flex;gap:8px}
+.tyn-tour-actions .btn{min-height:38px}
+.tyn-tour-skip{border:0;background:none;color:var(--muted);font-weight:700;font-size:13px;padding:8px 0;cursor:pointer;text-decoration:underline}
+.tyn-guide-tabs button{font-size:13px}
+.tyn-guide-intro{color:var(--muted);margin:0 0 14px;line-height:1.55}
+.tyn-guide-steps{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+.tyn-guide-steps li{display:flex;gap:12px;align-items:flex-start;background:var(--bg);border-radius:12px;padding:14px}
+.tyn-guide-steps b{color:var(--navy)}
+.tyn-guide-steps p{margin:4px 0 0;font-size:14px;line-height:1.55;color:var(--ink)}
+.tyn-guide-steps .btn{margin-top:10px}
+.tyn-guide-num{flex:0 0 26px;height:26px;border-radius:50%;background:var(--teal);color:#fff;display:grid;place-items:center;font-size:13px;font-weight:700}
+.tyn-guide-foot{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:16px;padding-top:14px;border-top:1px solid var(--line);font-size:14px;color:var(--muted)}
+.tyn-how-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+@media(max-width:560px){.tyn-guide-tabs{flex-wrap:wrap}.tyn-guide-tabs button{flex:1 1 30%}}
 </style>
 </head>
 <body>
 <header class="topbar"><div class="wrap nav">
 <a class="brand" href="#" onclick="goHome()" aria-label="thankyounext home"><img class="brand-icon" src="ThankYouNext_Icon.png" alt=""><img class="brand-wordmark" src="ThankYouNext_Wordmark.png" alt="thankyounext"></a>
 <div class="modeswitch" id="modebar"></div>
-<div class="navlinks"><a href="#how" onclick="return go('home','how')">How it works</a><a id="navSavedLink" href="#" onclick="showSaved();return false">Saved <span id="savedCount">0</span></a></div>
+<div class="navlinks"><a href="#how" onclick="return go('home','how')">How it works</a><a id="navGuides" href="#guides" onclick="openGuides();return false">Guides</a><a id="navSavedLink" href="#" onclick="showSaved();return false">Saved <span id="savedCount">0</span></a></div>
 <div style="display:flex;gap:8px;align-items:center" id="navAuth"></div>
 </div></header>
 <div id="homePage">
@@ -78,12 +70,12 @@ html{scroll-padding-top:100px}.modeswitch{display:flex;gap:6px;background:var(--
 <section class="section wrap" id="businesses" style="padding-top:10px"><div class="section-head"><div><div class="eyebrow">Marketplace</div><h2>Find a business succession opportunity</h2><p>Find a business that fits your budget, experience and goals.</p></div></div>
 <div class="listing-layout"><aside class="filters"><button class="btn mobile-filter-toggle" type="button" aria-controls="marketplaceFilters" aria-expanded="false" onclick="toggleMobileFilters(this)">Filter opportunities <span data-filter-toggle-label>Show filters</span></button><div id="marketplaceFilters" class="mobile-filter-content"><h3>Filter opportunities</h3><div class="filtergroup"><label>Keyword</label><input id="kw" placeholder="e.g. cafe, ecommerce" oninput="renderListings()"></div><div class="filtergroup"><label>Industry</label><select id="industry" onchange="renderListings()"><option value="">All industries</option></select></div><div class="filtergroup"><label>Location</label><select id="location" onchange="renderListings()"><option value="">All locations</option><option value="Klang Valley">Klang Valley (KL + Selangor)</option><option>Kuala Lumpur</option><option>Selangor</option><option>Penang</option><option>Johor</option><option>Melaka</option></select></div><div class="filtergroup"><label>Maximum asking price (RM)</label><input id="maxPrice" type="number" placeholder="Any price" oninput="renderListings()"></div><div class="filtergroup"><label>Minimum annual revenue (RM)</label><input id="minRevenue" type="number" placeholder="Any revenue" oninput="renderListings()"></div><button class="btn" style="width:100%" onclick="resetFilters()">Reset filters</button></div></aside>
 <div><div class="toolbar"><span id="resultCount" style="font-size:14px;color:var(--muted)"></span><select id="sort" onchange="renderListings()"><option value="featured">Recommended</option><option value="priceLow">Price: low to high</option><option value="priceHigh">Price: high to low</option><option value="revenueHigh">Revenue: high to low</option><option value="newest">Recently added</option></select></div><div class="listings" id="listings"></div></div></div></section>
-<section class="section wrap" id="how"><div class="section-head"><div><div class="eyebrow">Simple and transparent</div><h2>How thankyounext works</h2><p>Designed to help buyers and business owners take the next step with confidence.</p></div></div><div class="steps"><div class="step"><div class="num">1</div><h3>Discover</h3><p>Browse opportunities, compare businesses, and save listings that match your criteria.</p></div><div class="step"><div class="num">2</div><h3>Connect</h3><p>Send an inquiry or request more information. Owners can choose what to share.</p></div><div class="step"><div class="num">3</div><h3>Explore the deal</h3><p>Continue discussions, conduct due diligence, and work toward a transaction with professional support.</p></div></div></section>
+<section class="section wrap" id="how"><div class="section-head"><div><div class="eyebrow">Simple and transparent</div><h2>How thankyounext works</h2><p>Designed to help buyers and business owners take the next step with confidence.</p></div></div><div class="steps"><div class="step"><div class="num">1</div><h3>Discover</h3><p>Browse confidential listings, filter by industry, location, price and revenue, and save the businesses that match your criteria.</p></div><div class="step"><div class="num">2</div><h3>Connect</h3><p>Tap <b>Contact us</b> on a listing to message our team on WhatsApp. We share more details and introduce you to the owner.</p></div><div class="step"><div class="num">3</div><h3>Explore the deal</h3><p>Continue discussions, conduct due diligence, and work toward a transaction with professional support.</p></div></div><div class="tyn-how-actions"><button class="btn primary" type="button" onclick="startTour()">Take the tour</button><button class="btn" id="howGuidesBtn" type="button" onclick="openGuides()">Read the guides</button></div></section>
 <section class="section wrap" id="sell"><div class="banner"><div><div class="eyebrow">For business owners</div><h2>Planning your business succession?</h2><p>Connect with potential successors through a confidential process.</p></div><button class="btn primary" onclick="openModal('sell')">Find a successor →</button></div></section>
 <section class="section wrap" id="buyerCta" style="padding-top:0"><div class="banner"><div><div class="eyebrow">For buyers</div><h2>Looking to buy a business?</h2><p>Build a confidential buyer profile. Sellers see only your background, budget and interests, never your name.</p></div><button class="btn primary" onclick="startBuyerProfile()">Build buyer profile →</button></div></section>
 </div>
 <main id="buyersPage" class="wrap" hidden></main>
-<footer class="footer"><div class="wrap" style="display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap"><div><div class="brand" style="color:white">thankyoune<span>x</span>t</div><p style="max-width:360px;color:#b5cbd6">A marketplace connecting business owners with potential successors.</p></div><div><strong>Marketplace</strong><p><a href="#businesses">Browse businesses</a><br><a href="#sell">Find a successor</a><br><a href="#how">How it works</a></p></div><div><small>© 2026 thankyounext. The test listing is marked; verify business information during due diligence.</small></div></div></footer>
+<footer class="footer"><div class="wrap" style="display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap"><div><div class="brand" style="color:white">thankyoune<span>x</span>t</div><p style="max-width:360px;color:#b5cbd6">A marketplace connecting business owners with potential successors.</p></div><div><strong>Marketplace</strong><p><a href="#businesses">Browse businesses</a><br><a href="#sell">Find a successor</a><br><a href="#how">How it works</a><br><a href="#guides" onclick="openGuides();return false">Guides &amp; help</a></p></div><div><small>© 2026 thankyounext. The test listing is marked; verify business information during due diligence.</small></div></div></footer>
 <div class="modalback" id="modalback" onclick="backdropClose(event)"><div class="modal"><div class="modalhead"><h2 id="modalTitle">Business details</h2><button class="close" onclick="closeModal()">×</button></div><div class="modalcontent" id="modalContent"></div></div></div><div class="toast" id="toast"></div>
 <script>
 const businesses=[
@@ -1178,6 +1170,7 @@ function saveReplacementPhotos(e,id){
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
 <script src="supabase-config.js"></script>
 <script src="supabase-backend.js"></script>
+<script src="tutorial.js"></script>
 <script>
 /* Safeguard: on the live site, never fall back to the demo login. If supabase-backend.js
    did not load or crashed while starting, show an error and block sign-in instead. */
