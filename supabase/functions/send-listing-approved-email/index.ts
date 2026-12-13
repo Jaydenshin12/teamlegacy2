@@ -99,9 +99,9 @@ Deno.serve(async request => {
     }
     const location = [listing.area, listing.state].filter(Boolean).join(", ");
     const siteUrl = (Deno.env.get("SITE_URL") || "https://teamlegacy2.vercel.app").replace(/\/$/, "");
-    const subject = "Your ThankYouNext listing is approved";
-    const text = `Good news — your ThankYouNext listing (${listingLabel}) has been approved and is now visible to buyers.\n\nView ThankYouNext: ${siteUrl}\n\nThankYouNext`;
-    const html = `<div style="font-family:Arial,sans-serif;line-height:1.6;color:#173b3a;max-width:600px;margin:auto;padding:24px"><h1 style="font-size:24px">Your listing is approved</h1><p>Good news — your ThankYouNext listing <strong>${escapeHtml(listingLabel)}</strong> has been approved and is now visible to buyers.</p><p>${escapeHtml(listing.industry)} business in ${escapeHtml(location)}</p><p><a href="${escapeHtml(siteUrl)}" style="display:inline-block;background:#167f78;color:white;text-decoration:none;padding:12px 18px;border-radius:6px">View ThankYouNext</a></p><p style="color:#607674;font-size:13px">Thank you for listing with ThankYouNext.</p></div>`;
+    const subject = "Your thankyounext listing is approved";
+    const text = `Good news — your thankyounext listing (${listingLabel}) has been approved and is now visible to buyers.\n\nView thankyounext: ${siteUrl}\n\nthankyounext`;
+    const html = `<div style="font-family:Arial,sans-serif;line-height:1.6;color:#173b3a;max-width:600px;margin:auto;padding:24px"><h1 style="font-size:24px">Your listing is approved</h1><p>Good news — your thankyounext listing <strong>${escapeHtml(listingLabel)}</strong> has been approved and is now visible to buyers.</p><p>${escapeHtml(listing.industry)} business in ${escapeHtml(location)}</p><p><a href="${escapeHtml(siteUrl)}" style="display:inline-block;background:#167f78;color:white;text-decoration:none;padding:12px 18px;border-radius:6px">View thankyounext</a></p><p style="color:#607674;font-size:13px">Thank you for listing with thankyounext.</p></div>`;
 
     const emailResponse = await fetch("https://api.resend.com/emails", {
       method: "POST",
@@ -111,7 +111,7 @@ Deno.serve(async request => {
         "Idempotency-Key": `listing-approved/${deliveryLogId}`,
       },
       body: JSON.stringify({
-        from: "ThankYouNext <notifications@thankyounext.my>",
+        from: "thankyounext <notifications@thankyounext.my>",
         to: [recipient],
         subject,
         text,
