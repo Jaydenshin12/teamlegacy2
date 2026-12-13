@@ -667,6 +667,13 @@
     if (error) return toast(await functionErrorMessage(error, "Could not send the approval email."));
     toast("Approval email sent to the listing owner.");
   };
+  window.sendDeclineEmailForListing = async function (listingId) {
+    if (!admin) return toast("Administrator access is required.");
+    if (!confirm("Send the decline email with saved feedback to this listing owner's account email?")) return;
+    const { error } = await db.functions.invoke("send-listing-declined-email", { body:{ listingId } });
+    if (error) return toast(await functionErrorMessage(error, "Could not send the decline email."));
+    toast("Decline email sent to the listing owner.");
+  };
   window.adminListingQueue = async function () {
     if (!admin) return toast("Administrator access is required.");
     try {
@@ -678,10 +685,25 @@
     window.adminReviewCounts.listings = pending.length;
     window.updateAdminReviewCountBadges?.();
     const approved = businesses.filter(b => b.publicationStatus === "approved").slice(0, 10);
+    const { data: rejectedRows, error: rejectedError } = await db.from("business_listings")
+      .select("id,listing_code,industry,area,state,updated_at")
+      .eq("publication_status", "rejected").order("updated_at", { ascending:false }).limit(10);
+    if (rejectedError) return showError(rejectedError, "Could not load recently declined listings.");
+    const rejectedIds = (rejectedRows || []).map(row => row.id);
+    let declineNotes = [];
+    if (rejectedIds.length) {
+      const { data, error } = await db.from("business_listing_review_notes")
+        .select("listing_id,admin_note").in("listing_id", rejectedIds);
+      if (error) return showError(error, "Could not load decline feedback.");
+      declineNotes = data || [];
+    }
+    const declineNoteById = new Map(declineNotes.map(row => [row.listing_id, row.admin_note]));
     const pendingCards = pending.map(b => `<div class="sumbox"><div><b>${escapeHtml(b.name)}</b><span>${escapeHtml(b.industry)} · ${escapeHtml(b.area)}, ${escapeHtml(b.location)}</span></div><p>Asking ${rm(b.price)} · Revenue ${rm(b.revenue)} · Profit ${rm(b.profit)}</p><div style="display:flex;gap:8px;flex-wrap:wrap">${(b.listingFiles || []).map(file => `<button class="btn small" onclick="openSupabaseListingFile('${escapeHtml(file.storage_path)}')">Review ${file.file_kind === "photo" ? "photo" : "document"}</button>`).join("")}</div><div style="display:flex;gap:8px;margin-top:10px"><button class="btn primary" onclick="approveBusinessListing('${b.id}')">Approve listing</button><button class="btn" onclick="rejectBusinessListing('${b.id}')">Decline</button></div></div>`).join("");
     const approvedCards = approved.map(b => `<div class="sumbox"><div><b>${escapeHtml(b.listingCode || b.name)}</b><span>${escapeHtml(b.industry)} · ${escapeHtml(b.area)}, ${escapeHtml(b.location)}</span></div><button class="btn small" style="margin-top:10px" onclick="sendApprovalEmailForListing('${escapeHtml(b.dbId)}')">Send approval email</button></div>`).join("");
+    const rejectedCards = (rejectedRows || []).filter(row => String(declineNoteById.get(row.id) || "").trim()).map(row => `<div class="sumbox"><div><b>${escapeHtml(row.listing_code || row.id)}</b><span>${escapeHtml(row.industry)} · ${escapeHtml(row.area)}, ${escapeHtml(row.state)}</span></div><p style="margin:8px 0;color:var(--muted)">Feedback saved: ${escapeHtml(declineNoteById.get(row.id))}</p><button class="btn small" onclick="sendDeclineEmailForListing('${escapeHtml(row.id)}')">Send decline email</button></div>`).join("");
     const body = (pendingCards || "<p>No listing submissions are waiting for review.</p>") +
-      (approvedCards ? `<h3 style="margin-top:22px">Recently approved · resend email</h3>${approvedCards}` : "");
+      (approvedCards ? `<h3 style="margin-top:22px">Recently approved · resend email</h3>${approvedCards}` : "") +
+      (rejectedCards ? `<h3 style="margin-top:22px">Recently declined · resend email</h3>${rejectedCards}` : "");
     setModal("Business approvals", body);
   };
 
