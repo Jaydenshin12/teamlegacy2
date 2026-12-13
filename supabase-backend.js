@@ -954,11 +954,22 @@
     if (noteError) return showError(noteError, "Could not save seller feedback.");
     const { error } = await db.from("business_listings").update({ publication_status:"rejected", updated_at:new Date().toISOString() }).eq("id", listing.dbId);
     if (error) return showError(error, "Could not decline listing.");
-    toast("Listing declined with seller feedback. Updating the review list…");
+    toast("Listing declined with feedback. Updating the review list and emailing the seller…");
     adminListingQueue().catch(error => {
       console.warn("Could not refresh the listing review list.", error);
       toast("Listing declined. Refresh the review list to see the latest items.");
     });
+    db.functions.invoke("send-listing-declined-email", { body:{ listingId:listing.dbId } })
+      .then(async ({ error:emailError }) => {
+        if (emailError) {
+          console.warn("Listing declined, but the decline email could not be sent.", emailError);
+          toast(`Listing declined, but email failed: ${await functionErrorMessage(emailError, "please try again.")}`);
+        } else toast("Listing declined and the seller was emailed.");
+      })
+      .catch(error => {
+        console.warn("Listing decline email request failed.", error);
+        toast("Listing declined, but the email request failed.");
+      });
   };
 
   saveProfile = async function (event) {
