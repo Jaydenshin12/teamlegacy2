@@ -16,6 +16,13 @@
   let unreadNotificationCount = 0;
   window.adminReviewCounts = window.adminReviewCounts || { listings:0, edits:0 };
   const escapeHtml = value => String(value ?? "").replace(/[&<>\"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+  const listingHighlights = text => {
+    const lines = typeof listingHighlightList === "function" ? listingHighlightList(text) : String(text || "").split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+    return lines.length ? lines : ["Seller-submitted listing"];
+  };
+  const listingText = form => typeof listingTextValues === "function" ? listingTextValues(form) : {
+    desc:String((form instanceof FormData ? form.get("desc") : form?.elements?.desc?.value) || "").trim(), overview:"", highlights:"", succession_context:"", included_assets:""
+  };
   const showError = (error, fallback) => {
     console.error(fallback, error);
     toast(error?.message || fallback);
@@ -181,8 +188,9 @@
         price: Number(row.asking_price), revenue: Number(row.annual_revenue), profit: Number(row.annual_profit),
         employees: row.employees ?? "N/A", age: Number(row.years_operating), tag: row.publication_status === "approved" ? "New listing" : "Pending review",
         date: new Date(row.created_at).getTime(), desc: row.description || "Business details available upon inquiry.",
-        summary: row.description || "Business succession opportunity.", reason:"Confidential succession opportunity.", assets:"Details available upon inquiry.",
-        highlights:["Seller-submitted listing"], image:"", businessPhotos:photos, businessVideos:videos, publicationStatus:row.publication_status,
+        summary: row.overview || row.description || "Business succession opportunity.", reason:row.succession_context || "Confidential succession opportunity.", assets:row.included_assets || "Details available upon inquiry.",
+        highlights:listingHighlights(row.highlights),
+        descText:row.description || "", overviewText:row.overview || "", highlightsText:row.highlights || "", reasonText:row.succession_context || "", assetsText:row.included_assets || "", image:"", businessPhotos:photos, businessVideos:videos, publicationStatus:row.publication_status,
         mine:row.owner_id === user?.id, ownerEmail:row.owner_id === user?.id ? user.email : "", dv:"pending", listingFiles:fileGroups.get(row.id) || []
       };
     });
@@ -609,7 +617,9 @@
     const askingPrice = Number(values.price) || Math.round(((valuation.low + valuation.high) / 2) / 5000) * 5000;
     if (!area || !values.state || !askingPrice || !Number(values.revenue) || Number(values.profit) > Number(values.revenue)) return toast("Check the location and financial details.");
 
-    const row = { owner_id:user.id, anonymous_title:`${values.industry} business in ${area}`, industry:values.industry, state:values.state, area, asking_price:askingPrice, annual_revenue:Number(values.revenue), annual_profit:Number(values.profit), employees:values.employees ? Number(values.employees) : null, years_operating:Number(values.years || 0), description:String(values.desc || "").trim(), publication_status:"pending" };
+    const row = { owner_id:user.id, anonymous_title:`${values.industry} business in ${area}`, industry:values.industry, state:values.state, area, asking_price:askingPrice, annual_revenue:Number(values.revenue), annual_profit:Number(values.profit), employees:values.employees ? Number(values.employees) : null, years_operating:Number(values.years || 0), publication_status:"pending" };
+    const text = listingText(event.target);
+    Object.assign(row, { description:text.desc, overview:text.overview, highlights:text.highlights, succession_context:text.succession_context, included_assets:text.included_assets });
     const submitButton = event.submitter || event.target.querySelector('button[type="submit"],button:not([type])');
     const submitLabel = submitButton?.textContent || "Submit listing";
     const setProgress = label => { if (submitButton) { submitButton.disabled = !!label; submitButton.textContent = label || submitLabel; } };
@@ -795,7 +805,7 @@
       revenue, profit, price,
       age:Number(form.get("age")) || 0,
       employees:employeeInput ? Number(employeeInput) : "N/A",
-      desc:String(form.get("desc") || "").trim(),
+      ...(({ desc, overview, highlights, succession_context, included_assets }) => ({ desc, overview, highlights, succession_context, included_assets }))(listingText(form)),
       remove_photo_paths:removedPhotoPaths
     };
     const requestId = crypto.randomUUID();
@@ -926,7 +936,7 @@
           : `<img src="${escapeHtml(data.signedUrl)}" alt="Proposed business photo" style="width:90px;height:65px;object-fit:cover;border-radius:6px">`;
       }));
       const listingLabel = listing?.listingCode || request.listing_id;
-      return `<div class="sumbox"><div><b>${escapeHtml(listing?.name || listingLabel)}</b><span>${escapeHtml(listingLabel)} · ${new Date(request.created_at).toLocaleString()}</span></div><p><b>Proposed changes</b><br>Name: ${escapeHtml(changes.name)} · ${escapeHtml(changes.industry)}<br>Location: ${escapeHtml(changes.area)}, ${escapeHtml(changes.location)}<br>Asking price: ${rm(changes.price)} · Revenue: ${rm(changes.revenue)} · Profit: ${rm(changes.profit)}<br>Years operating: ${escapeHtml(changes.age)} · Employees: ${escapeHtml(changes.employees)}<br>Current registered documents: ${registeredDocLinks.length ? `<ul style="margin:5px 0;padding-left:20px">${registeredDocLinks.join("")}</ul>` : "None on file."}<br>Proposed registration replacement: ${licenseHtml}<br>Description: ${escapeHtml(changes.desc)}</p>${registeredPhotos.length ? `<div style="margin-bottom:10px"><b>Current registered photos</b><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">${registeredPhotos.join("")}</div></div>` : ""}${registeredVideos.length ? `<div style="margin-bottom:10px"><b>Current registered videos</b><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">${registeredVideos.join("")}</div></div>` : ""}${photos.some(Boolean) ? `<div style="margin-bottom:10px"><b>New photos and videos to add</b><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">${photos.join("")}</div></div>` : ""}<div style="display:flex;gap:8px"><button class="btn primary" onclick="approveBusinessEditRequest('${escapeHtml(request.id)}')">Approve</button><button class="btn" onclick="rejectBusinessEditRequest('${escapeHtml(request.id)}')">Decline</button></div></div>`;
+      return `<div class="sumbox"><div><b>${escapeHtml(listing?.name || listingLabel)}</b><span>${escapeHtml(listingLabel)} · ${new Date(request.created_at).toLocaleString()}</span></div><p><b>Proposed changes</b><br>Name: ${escapeHtml(changes.name)} · ${escapeHtml(changes.industry)}<br>Location: ${escapeHtml(changes.area)}, ${escapeHtml(changes.location)}<br>Asking price: ${rm(changes.price)} · Revenue: ${rm(changes.revenue)} · Profit: ${rm(changes.profit)}<br>Years operating: ${escapeHtml(changes.age)} · Employees: ${escapeHtml(changes.employees)}<br>Current registered documents: ${registeredDocLinks.length ? `<ul style="margin:5px 0;padding-left:20px">${registeredDocLinks.join("")}</ul>` : "None on file."}<br>Proposed registration replacement: ${licenseHtml}<br>Description: ${escapeHtml(changes.desc)}${changes.overview !== undefined ? `<br>Overview: ${escapeHtml(changes.overview) || "<i>empty</i>"}<br>Highlights: ${escapeHtml(changes.highlights).replace(/\n/g, " · ") || "<i>empty</i>"}<br>Succession context: ${escapeHtml(changes.succession_context) || "<i>empty</i>"}<br>Included in the transition: ${escapeHtml(changes.included_assets) || "<i>empty</i>"}` : ""}</p>${registeredPhotos.length ? `<div style="margin-bottom:10px"><b>Current registered photos</b><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">${registeredPhotos.join("")}</div></div>` : ""}${registeredVideos.length ? `<div style="margin-bottom:10px"><b>Current registered videos</b><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">${registeredVideos.join("")}</div></div>` : ""}${photos.some(Boolean) ? `<div style="margin-bottom:10px"><b>New photos and videos to add</b><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">${photos.join("")}</div></div>` : ""}<div style="display:flex;gap:8px"><button class="btn primary" onclick="approveBusinessEditRequest('${escapeHtml(request.id)}')">Approve</button><button class="btn" onclick="rejectBusinessEditRequest('${escapeHtml(request.id)}')">Decline</button></div></div>`;
     }));
     const resendCards = (recentlyReviewed || []).map(request => {
       const listing = businesses.find(item => item.dbId === request.listing_id);
@@ -1037,7 +1047,7 @@
         p_annual_profit:profit,
         p_employees:employees,
         p_years_operating:yearsOperating,
-        p_description:String(form.get("desc") || "").trim()
+        ...(text => ({ p_description:text.desc, p_overview:text.overview, p_highlights:text.highlights, p_succession_context:text.succession_context, p_included_assets:text.included_assets }))(listingText(form))
       });
       if (error) return showError(error, "Could not resubmit this listing.");
       try { await refreshListings(); } catch (refreshError) {
