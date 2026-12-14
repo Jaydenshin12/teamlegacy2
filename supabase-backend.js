@@ -776,14 +776,11 @@
     }
     const photoInput = event.target.elements.photos;
     const photoFiles = selectedBusinessPhotos(photoInput);
-    const { photos: newPhotos, videos: newVideos } = splitBusinessMedia(photoFiles);
+    const { photos: newPhotos } = splitBusinessMedia(photoFiles);
     const existingFiles = listing.listingFiles || [];
     const removedPhotoPaths = [...(window._editPhotoRemovals?.[listing.dbId] || new Set())];
     const removedSet = new Set(removedPhotoPaths);
     const remainingPhotoCount = existingFiles.filter(file => file.file_kind === "photo" && !removedSet.has(file.storage_path)).length + newPhotos.length;
-    const remainingVideoCount = existingFiles.filter(file => file.file_kind === "video" && !removedSet.has(file.storage_path)).length + newVideos.length;
-    if (remainingPhotoCount > BUSINESS_MEDIA.maxPhotos) return toast(`A listing can have up to ${BUSINESS_MEDIA.maxPhotos} photos.`);
-    if (remainingVideoCount > BUSINESS_MEDIA.maxVideos) return toast(`A listing can have up to ${BUSINESS_MEDIA.maxVideos} videos.`);
     if ((removedPhotoPaths.length || photoFiles.length) && remainingPhotoCount < 2) return toast("Keep at least 2 business photos on your listing.");
     const badMedia = photoFiles.map(businessMediaProblem).find(Boolean);
     if (badMedia) return toast(badMedia);

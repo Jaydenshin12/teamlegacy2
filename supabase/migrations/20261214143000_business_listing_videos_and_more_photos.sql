@@ -1,4 +1,4 @@
--- Allow up to 30 photos and 2 videos (MP4/MOV/WebM, up to 50 MB) per business listing.
+-- Business listings: no upper limit on photos, and videos (MP4/MOV/WebM, up to 50 MB each). Still at least 2 photos.
 
 -- Storage: raise the per-file limit to the free-plan maximum (50 MB) and accept video types.
 -- Photos stay limited to 5 MB by the site.
@@ -32,10 +32,8 @@ create policy "public reads approved listing photos" on storage.objects
                   and l.publication_status = 'approved')
   );
 
--- Edit requests: photo_files may now hold up to 30 photos + 2 videos (items carry kind = 'video').
+-- Edit requests: no cap on new photos/videos (video items carry kind = 'video').
 alter table public.business_listing_edit_requests drop constraint business_listing_edit_photo_count_check;
-alter table public.business_listing_edit_requests add constraint business_listing_edit_photo_count_check
-  check (jsonb_array_length(photo_files) between 0 and 32);
 
 drop policy "owners submit listing edit requests" on public.business_listing_edit_requests;
 create policy "owners submit listing edit requests" on public.business_listing_edit_requests
@@ -46,7 +44,6 @@ create policy "owners submit listing edit requests" on public.business_listing_e
       or (license_storage_path is not null and license_original_name is not null
           and split_part(license_storage_path, '/', 1) = owner_id::text
           and nullif(trim(license_original_name), '') is not null))
-    and jsonb_array_length(coalesce(proposed_changes -> 'remove_photo_paths', '[]'::jsonb)) <= 32
     and not exists (
       select 1 from jsonb_array_elements_text(coalesce(business_listing_edit_requests.proposed_changes -> 'remove_photo_paths', '[]'::jsonb)) removed(path)
       where not exists (
@@ -79,7 +76,6 @@ declare
   changes jsonb;
   removed_photo_paths text[];
   final_photo_count integer;
-  final_video_count integer;
 begin
   if not public.is_marketplace_admin() then
     raise exception 'Administrator access is required';
@@ -154,15 +150,11 @@ begin
     end if;
 
     if cardinality(removed_photo_paths) > 0 or jsonb_array_length(edit_request.photo_files) > 0 then
-      select count(*) filter (where file_kind = 'photo'), count(*) filter (where file_kind = 'video')
-      into final_photo_count, final_video_count
+      select count(*) into final_photo_count
       from public.listing_files
-      where listing_id = edit_request.listing_id;
-      if final_photo_count < 2 or final_photo_count > 30 then
-        raise exception 'A listing must have between 2 and 30 photos after edits';
-      end if;
-      if final_video_count > 2 then
-        raise exception 'A listing can have at most 2 videos after edits';
+      where listing_id = edit_request.listing_id and file_kind = 'photo';
+      if final_photo_count < 2 then
+        raise exception 'A listing must keep at least 2 photos after edits';
       end if;
     end if;
 
