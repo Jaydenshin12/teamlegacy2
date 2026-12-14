@@ -27,12 +27,19 @@ for (const file of jsFiles) check(file, fs.readFileSync(path.join(root, file), "
 
 // Inline <script> blocks in index.html (external ones are skipped).
 const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
-const inline = /<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi;
+// JSON blocks (type="application/ld+json", for search engines) are parsed as JSON.
+const inline = /<script(?![^>]*\bsrc=)([^>]*)>([\s\S]*?)<\/script>/gi;
 let match, count = 0;
 while ((match = inline.exec(html))) {
   count++;
   const line = html.slice(0, match.index).split("\n").length;
-  check("index.html inline script #" + count + " (line " + line + ")", match[1]);
+  const label = "index.html inline script #" + count + " (line " + line + ")";
+  if (/\btype\s*=\s*["']?application\/(ld\+)?json/i.test(match[1])) {
+    try { JSON.parse(match[2]); console.log("ok   " + label + " (JSON)"); }
+    catch (error) { failures++; console.error("FAIL " + label + " (JSON)\n" + error.message); }
+  } else {
+    check(label, match[2]);
+  }
 }
 
 // The backend must still announce that it finished loading; the page relies on it.
