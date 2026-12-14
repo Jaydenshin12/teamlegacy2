@@ -969,6 +969,10 @@ renderNav();refreshAll();renderMode();
 #businessPhotoViewer .photo-next{position:absolute;right:22px}
 #businessPhotoViewer .photo-count{position:absolute;bottom:18px;left:50%;transform:translateX(-50%);font-size:14px}
 #modalContent .detailhero img{cursor:zoom-in}
+/* Show seller photos whole, in their original shape, instead of cropping them to the frame. */
+#modalContent .detailhero{height:clamp(260px,62vh,560px);background:#eef3f6}
+#modalContent .detailhero img{object-fit:contain}
+#modalContent .business-photo-gallery img{object-fit:contain!important;background:#eef3f6}
 .topbar{background:#FAF5F1;border-bottom-color:#e9dfd8}
 .topbar .brand{display:flex;align-items:center;gap:9px}
 .topbar .brand-icon{width:46px;height:46px;object-fit:contain;flex:none}
