@@ -263,7 +263,7 @@
         ["Add photos, videos and documents", "Upload at least 2 photos of the business (JPG, PNG or WebP, up to 5 MB each) and any videos you like (MP4, MOV or WebM, up to 50 MB each). You can also add your business registration, financial statements and other documents (PDF, JPG or PNG, up to 5 MB each). Documents stay private."],
         ["Describe your business", "Tap <b>Next</b> to write about your business in your own words: a short description, a business overview, highlights (one per line), your succession context, and what is included in the transition. Each one shows as its own section on your listing."],
         ["Wait for review", "Every listing is checked by our team before buyers can see it. Until then only you can see it. You'll get a <b>Notification</b> when a decision is made."],
-        ["Manage it in My Listings", "<b>My Listings</b> shows whether each listing is awaiting approval, published or declined. If it was declined, you'll see the reviewer's feedback and can <b>Edit &amp; resubmit</b>. Changes to a published listing are reviewed too, and the current version stays live meanwhile."],
+        ["Manage it in My Listings", "<b>My Listings</b> shows whether each listing is awaiting approval, published or declined. If it was declined, you'll see the reviewer's feedback and can <b>Edit &amp; resubmit</b>. You can also <b>Edit listing</b> while it is still awaiting approval. Changes to a published listing are reviewed too, and the current version stays live meanwhile."],
         ["Hear from buyers", "Buyers see an anonymous title, the listing code and your figures. When a buyer is interested they contact our team, and we follow up with you."]
       ]
     },
