@@ -387,6 +387,9 @@
     if (business?.dbId) document.querySelector("#modalContent .disclaimer")?.remove();
   };
 
+  // Bump when privacy.html or terms.html change materially; saved on new sign-ups as a consent record.
+  const LEGAL_TERMS_VERSION = "2026-12-14";
+
   authModal = function (mode, next) {
     window._next = next || null;
     const signup = mode === "signup";
@@ -398,6 +401,7 @@
         <label class="full">Email<input name="email" type="email" required autocomplete="email"></label>
         <label class="full">Password<span style="display:block;position:relative;margin-top:6px"><input name="pw" type="password" required minlength="8" autocomplete="${signup ? "new-password" : "current-password"}" style="margin:0;padding-right:46px"><button type="button" aria-label="Show password" aria-pressed="false" onclick="toggleAuthPasswordVisibility(this)" style="position:absolute;right:5px;top:50%;transform:translateY(-50%);display:grid;place-items:center;width:36px;height:36px;padding:0;border:0;border-radius:6px;background:transparent;color:var(--muted)"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2.5 12s3.2-7 9.5-7 9.5 7 9.5 7-3.2 7-9.5 7-9.5-7-9.5-7Z"/><circle cx="12" cy="12" r="3"/></svg></button></span></label>
         ${signup ? '<label class="full">I am a<select name="role"><option>Buyer</option><option>Seller</option><option>Both</option></select></label>' : ""}
+        ${signup ? '<label class="full" style="display:flex;gap:8px;align-items:flex-start;font-weight:500"><input type="checkbox" name="legalconsent" required style="width:auto;margin:3px 0 0"><span style="font-size:13px">I am 18 or older and agree to the <a href="/terms.html" target="_blank" rel="noopener" style="color:var(--teal);font-weight:700">Terms of Use</a>. I have read the <a href="/privacy.html" target="_blank" rel="noopener" style="color:var(--teal);font-weight:700">Privacy Policy</a> and consent to my personal data being processed as it describes.</span></label>' : ""}
       </div><button class="btn primary" style="margin-top:16px;width:100%">${signup ? "Create account" : "Log in"}</button>
       ${signup ? "" : '<p style="text-align:center;font-size:13px;margin:12px 0 0"><a href="#" style="color:var(--teal);font-weight:700" onclick="openForgotPassword();return false">Forgot password?</a></p>'}
       <p style="text-align:center;font-size:13px;color:var(--muted);margin:14px 0 0">${signup ? "Already registered?" : "New to thankyounext?"} <a href="#" style="color:var(--teal);font-weight:700" onclick="authModal('${signup ? "login" : "signup"}',window._next);return false">${signup ? "Log in" : "Create an account"}</a></p></form>`);
@@ -407,7 +411,7 @@
     event.preventDefault();
     const form = new FormData(event.target), email = String(form.get("email")).trim(), password = String(form.get("pw"));
     const result = signup
-      ? await db.auth.signUp({ email, password, options:{ data:{ full_name:String(form.get("name")).trim(), requested_role:String(form.get("role")) }, emailRedirectTo:location.origin } })
+      ? await db.auth.signUp({ email, password, options:{ data:{ full_name:String(form.get("name")).trim(), requested_role:String(form.get("role")), terms_accepted_version:LEGAL_TERMS_VERSION, terms_accepted_at:new Date().toISOString() }, emailRedirectTo:location.origin } })
       : await db.auth.signInWithPassword({ email, password });
     if (result.error) return showError(result.error, "Could not sign in.");
     if (signup && !result.data.session) {
