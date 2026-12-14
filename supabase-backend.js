@@ -157,7 +157,7 @@
       if (ne) throw ne;
       privateRows = p || []; files = f || []; reviewNotes = n || [];
     } else if (ids.length) {
-      const { data, error } = await db.from("listing_files").select("listing_id,file_kind,storage_path,original_name").in("listing_id", ids).eq("file_kind", "photo");
+      const { data, error } = await db.from("listing_files").select("listing_id,file_kind,storage_path,original_name").in("listing_id", ids).in("file_kind", ["photo", "video"]);
       if (error) throw error;
       files = data || [];
     }
@@ -165,7 +165,7 @@
     const reviewNoteById = new Map(reviewNotes.map(row => [row.listing_id, row.admin_note]));
     const fileGroups = new Map();
     files.forEach(file => { const group = fileGroups.get(file.listing_id) || []; group.push(file); fileGroups.set(file.listing_id, group); });
-    const photoFiles = files.filter(file => file.file_kind === "photo");
+    const photoFiles = files.filter(file => file.file_kind === "photo" || file.file_kind === "video");
     const photoUrls = new Map();
     if (photoFiles.length) {
       const { data, error } = await db.storage.from("seller-submissions").createSignedUrls(photoFiles.map(file => file.storage_path), 3600);
@@ -174,6 +174,7 @@
     }
     const mapped = rows.map((row, i) => {
       const p = privateById.get(row.id), photos = (fileGroups.get(row.id) || []).filter(file => file.file_kind === "photo").map(file => ({ name:file.original_name, url:photoUrls.get(file.storage_path), storage_path:file.storage_path })).filter(file => file.url);
+      const videos = (fileGroups.get(row.id) || []).filter(file => file.file_kind === "video").map(file => ({ name:file.original_name, url:photoUrls.get(file.storage_path), storage_path:file.storage_path })).filter(file => file.url);
       return {
         id: -(i + 1), dbId: row.id, listingCode:row.listing_code, ownerId:row.owner_id, adminNote:reviewNoteById.get(row.id) || "", contactedAt:contactedListingIds.get(row.id) || null, name: p?.business_name || row.anonymous_title,
         anon: `${row.industry} business`, industry: row.industry, location: row.state, area: row.area,
@@ -181,7 +182,7 @@
         employees: row.employees ?? "N/A", age: Number(row.years_operating), tag: row.publication_status === "approved" ? "New listing" : "Pending review",
         date: new Date(row.created_at).getTime(), desc: row.description || "Business details available upon inquiry.",
         summary: row.description || "Business succession opportunity.", reason:"Confidential succession opportunity.", assets:"Details available upon inquiry.",
-        highlights:["Seller-submitted listing"], image:"", businessPhotos:photos, publicationStatus:row.publication_status,
+        highlights:["Seller-submitted listing"], image:"", businessPhotos:photos, businessVideos:videos, publicationStatus:row.publication_status,
         mine:row.owner_id === user?.id, ownerEmail:row.owner_id === user?.id ? user.email : "", dv:"pending", listingFiles:fileGroups.get(row.id) || []
       };
     });
@@ -302,6 +303,7 @@
   async function renderExistingBusinessFiles(listing, box) {
     const docs = (listing.listingFiles || []).filter(file => file.file_kind === "business_document");
     const photos = listing.businessPhotos || [];
+    const videos = listing.businessVideos || [];
     const docLinks = await Promise.all(docs.map(async file => {
       const { data } = await db.storage.from("seller-submissions").createSignedUrl(file.storage_path, 300);
       const label = file.document_kind === "biz_reg" ? "Business registration" : file.document_kind === "biz_fin" ? "Financial document" : "Business document";
@@ -311,11 +313,15 @@
       return `<li><b>${label}:</b> ${link}</li>`;
     }));
     if (!document.body.contains(box)) return;
-    box.innerHTML = docs.length || photos.length
+    const videoHtml = videos.length ? `<b>Current videos — click × to remove</b><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">${videos.map(video => {
+          const removed = window._editPhotoRemovals?.[listing.dbId]?.has(video.storage_path);
+          return `<div style="position:relative;width:132px;opacity:${removed ? ".45" : "1"}"><video src="${escapeHtml(video.url)}" controls preload="metadata" playsinline aria-label="${escapeHtml(video.name)}" style="width:132px;height:80px;border-radius:6px;background:#000"></video><button type="button" data-remove-existing-edit-photo="${escapeHtml(video.storage_path)}" title="${removed ? "Undo removal" : "Remove this video"}" aria-label="${removed ? "Undo removal of " : "Remove "}${escapeHtml(video.name)}" style="position:absolute;top:3px;right:3px;border:0;border-radius:50%;background:${removed ? "#255c83" : "#9f3029"};color:#fff;width:24px;height:24px;font-weight:800;cursor:pointer">${removed ? "↶" : "×"}</button>${removed ? `<small style="display:block;color:#9f3029;font-weight:700">Will be removed after approval</small>` : ""}</div>`;
+        }).join("")}</div>` : "";
+    box.innerHTML = docs.length || photos.length || videos.length
       ? `<div style="font-size:13px"><b>Registered documents</b><ul style="margin:5px 0 10px;padding-left:20px">${docLinks.join("") || "<li>No registered documents</li>"}</ul>${photos.length ? `<b>Current photos — click × to remove</b><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">${photos.map(photo => {
           const removed = window._editPhotoRemovals?.[listing.dbId]?.has(photo.storage_path);
           return `<div style="position:relative;width:88px;opacity:${removed ? ".45" : "1"}"><a href="${escapeHtml(photo.url)}" target="_blank" rel="noopener noreferrer"><img src="${escapeHtml(photo.url)}" alt="${escapeHtml(photo.name)}" style="width:88px;height:66px;object-fit:cover;border-radius:6px"></a><button type="button" data-remove-existing-edit-photo="${escapeHtml(photo.storage_path)}" title="${removed ? "Undo removal" : "Remove this photo"}" aria-label="${removed ? "Undo removal of " : "Remove "}${escapeHtml(photo.name)}" style="position:absolute;top:3px;right:3px;border:0;border-radius:50%;background:${removed ? "#255c83" : "#9f3029"};color:#fff;width:24px;height:24px;font-weight:800;cursor:pointer">${removed ? "↶" : "×"}</button>${removed ? `<small style="display:block;color:#9f3029;font-weight:700">Will be removed after approval</small>` : ""}</div>`;
-        }).join("")}</div>` : ""}</div>`
+        }).join("")}</div>` : ""}${videoHtml ? `<div style="margin-top:10px">${videoHtml}</div>` : ""}</div>`
       : "No files are currently on record for this listing.";
     box.querySelectorAll("[data-remove-existing-edit-photo]").forEach(button => {
       button.addEventListener("click", () => {
@@ -592,9 +598,10 @@
     const fields = event.target.elements, values = Object.fromEntries(new FormData(event.target).entries());
     if (values.industry === "__other") values.industry = String(values.industryOther || "").trim();
     if (!values.industry) return toast("Enter an industry.");
-    const photos = selectedBusinessPhotos(fields.business_photos);
-    if (photos.length < 2 || photos.length > 8) return toast("Upload 2–8 business photos.");
-    if (photos.some(file => !(/\.(jpe?g|png|webp)$/i.test(file.name)) || file.size > 5 * 1024 * 1024)) return toast("Use JPG, PNG or WebP photos up to 5 MB each.");
+    const media = selectedBusinessPhotos(fields.business_photos);
+    const mediaProblem = businessMediaCountProblem(media);
+    if (mediaProblem) return toast(mediaProblem);
+    const { photos, videos } = splitBusinessMedia(media);
     const docs = ["biz_reg","biz_fin","biz_other"].flatMap(kind => Array.from(fields[kind]?.files || []).map(file => ({kind,file})));
     if (docs.some(({file}) => !(/\.(pdf|jpe?g|png)$/i.test(file.name)) || file.size > 5 * 1024 * 1024)) return toast("Business documents must be PDF, JPG or PNG up to 5 MB each.");
     const area = values.area === "__other" ? String(values.areaOther || "").trim() : values.area;
@@ -608,7 +615,7 @@
     const setProgress = label => { if (submitButton) { submitButton.disabled = !!label; submitButton.textContent = label || submitLabel; } };
     let listingId = null;
     const savedPaths = [];
-    const uploads = [...photos.map(file => ({file,file_kind:"photo",document_kind:null})), ...docs.map(({kind,file}) => ({file,file_kind:"business_document",document_kind:kind}))];
+    const uploads = [...photos.map(file => ({file,file_kind:"photo",document_kind:null})), ...videos.map(file => ({file,file_kind:"video",document_kind:null})), ...docs.map(({kind,file}) => ({file,file_kind:"business_document",document_kind:kind}))];
 
     try {
       setProgress("Creating listing…");
@@ -622,7 +629,7 @@
         while (cursor < uploads.length) {
           const item = uploads[cursor++];
           const storagePath = `${user.id}/${listingId}/${item.file_kind}/${crypto.randomUUID()}-${safeName(item.file.name)}`;
-          const { error } = await db.storage.from("seller-submissions").upload(storagePath, item.file, { upsert:false, contentType:item.file.type || undefined });
+          const { error } = await db.storage.from("seller-submissions").upload(storagePath, item.file, { upsert:false, contentType:businessMediaType(item.file) || undefined });
           if (error) throw error;
           savedPaths.push(storagePath);
           metadata.push({ listing_id:listingId, owner_id:user.id, file_kind:item.file_kind, document_kind:item.document_kind, storage_path:storagePath, original_name:item.file.name });
@@ -699,7 +706,7 @@
       declineNotes = data || [];
     }
     const declineNoteById = new Map(declineNotes.map(row => [row.listing_id, row.admin_note]));
-    const pendingCards = pending.map(b => `<div class="sumbox"><div><b>${escapeHtml(b.name)}</b><span>${escapeHtml(b.industry)} · ${escapeHtml(b.area)}, ${escapeHtml(b.location)}</span></div><p>Asking ${rm(b.price)} · Revenue ${rm(b.revenue)} · Profit ${rm(b.profit)}</p><div style="display:flex;gap:8px;flex-wrap:wrap">${(b.listingFiles || []).map(file => `<button class="btn small" onclick="openSupabaseListingFile('${escapeHtml(file.storage_path)}')">Review ${file.file_kind === "photo" ? "photo" : "document"}</button>`).join("")}</div><div style="display:flex;gap:8px;margin-top:10px"><button class="btn primary" onclick="approveBusinessListing('${b.id}')">Approve listing</button><button class="btn" onclick="rejectBusinessListing('${b.id}')">Decline</button></div></div>`).join("");
+    const pendingCards = pending.map(b => `<div class="sumbox"><div><b>${escapeHtml(b.name)}</b><span>${escapeHtml(b.industry)} · ${escapeHtml(b.area)}, ${escapeHtml(b.location)}</span></div><p>Asking ${rm(b.price)} · Revenue ${rm(b.revenue)} · Profit ${rm(b.profit)}</p><div style="display:flex;gap:8px;flex-wrap:wrap">${(b.listingFiles || []).map(file => `<button class="btn small" onclick="openSupabaseListingFile('${escapeHtml(file.storage_path)}')">Review ${file.file_kind === "photo" ? "photo" : file.file_kind === "video" ? "video" : "document"}</button>`).join("")}</div><div style="display:flex;gap:8px;margin-top:10px"><button class="btn primary" onclick="approveBusinessListing('${b.id}')">Approve listing</button><button class="btn" onclick="rejectBusinessListing('${b.id}')">Decline</button></div></div>`).join("");
     const approvedCards = approved.map(b => `<div class="sumbox"><div><b>${escapeHtml(b.listingCode || b.name)}</b><span>${escapeHtml(b.industry)} · ${escapeHtml(b.area)}, ${escapeHtml(b.location)}</span></div><button class="btn small" style="margin-top:10px" onclick="sendApprovalEmailForListing('${escapeHtml(b.dbId)}')">Send approval email</button></div>`).join("");
     const rejectedCards = (rejectedRows || []).filter(row => String(declineNoteById.get(row.id) || "").trim()).map(row => `<div class="sumbox"><div><b>${escapeHtml(row.listing_code || row.id)}</b><span>${escapeHtml(row.industry)} · ${escapeHtml(row.area)}, ${escapeHtml(row.state)}</span></div><p style="margin:8px 0;color:var(--muted)">Feedback saved: ${escapeHtml(declineNoteById.get(row.id))}</p><button class="btn small" onclick="sendDeclineEmailForListing('${escapeHtml(row.id)}')">Send decline email</button></div>`).join("");
     const body = (pendingCards || "<p>No listing submissions are waiting for review.</p>") +
@@ -769,12 +776,14 @@
     }
     const photoInput = event.target.elements.photos;
     const photoFiles = selectedBusinessPhotos(photoInput);
-    const existingPhotoCount = (listing.listingFiles || []).filter(file => file.file_kind === "photo").length;
+    const { photos: newPhotos } = splitBusinessMedia(photoFiles);
+    const existingFiles = listing.listingFiles || [];
     const removedPhotoPaths = [...(window._editPhotoRemovals?.[listing.dbId] || new Set())];
-    const remainingPhotoCount = existingPhotoCount - removedPhotoPaths.length + photoFiles.length;
-    if (photoFiles.length > 8 || remainingPhotoCount > 8) return toast("A listing can have no more than 8 photos.");
+    const removedSet = new Set(removedPhotoPaths);
+    const remainingPhotoCount = existingFiles.filter(file => file.file_kind === "photo" && !removedSet.has(file.storage_path)).length + newPhotos.length;
     if ((removedPhotoPaths.length || photoFiles.length) && remainingPhotoCount < 2) return toast("Keep at least 2 business photos on your listing.");
-    if (photoFiles.some(file => !/\.(jpe?g|png|webp)$/i.test(file.name) || file.size > 5 * 1024 * 1024)) return toast("Use JPG, PNG or WebP photos up to 5 MB each.");
+    const badMedia = photoFiles.map(businessMediaProblem).find(Boolean);
+    if (badMedia) return toast(badMedia);
     const revenue = Number(form.get("revenue")), profit = Number(form.get("profit")), price = Number(form.get("price"));
     if (!Number.isFinite(revenue) || revenue <= 0 || !Number.isFinite(profit) || !Number.isFinite(price) || price <= 0) return toast("Check the revenue, profit, and asking price.");
     const employeeInput = String(form.get("employees") || "").trim();
@@ -811,15 +820,14 @@
       path:`${basePath}/license-${safeName(licenseFile.name)}`,
       file:licenseFile
     });
-    photoFiles.forEach((photo, index) => uploads.push({
-      kind:"photo",
-      path:`${basePath}/photo-${index + 1}-${safeName(photo.name)}`,
-      file:photo
-    }));
+    photoFiles.forEach((photo, index) => {
+      const kind = isBusinessVideo(photo) ? "video" : "photo";
+      uploads.push({ kind, path:`${basePath}/${kind}-${index + 1}-${safeName(photo.name)}`, file:photo });
+    });
     const uploadResults = await Promise.all(uploads.map(async upload => {
       try {
         const { error } = await storage.upload(upload.path, upload.file, {
-          contentType:upload.file.type || undefined, upsert:false
+          contentType:businessMediaType(upload.file) || undefined, upsert:false
         });
         return { ...upload, error };
       } catch (error) {
@@ -833,11 +841,11 @@
       restoreSubmitButton();
       return showError(failedUpload.error, failedUpload.kind === "license"
         ? "Could not upload the replacement business registration."
-        : "Could not upload the new business photos.");
+        : "Could not upload the new business photos or videos.");
     }
     const licensePath = uploadResults.find(item => item.kind === "license")?.path || null;
-    const photoFilesForRequest = uploadResults.filter(item => item.kind === "photo")
-      .map(item => ({ storage_path:item.path, original_name:item.file.name }));
+    const photoFilesForRequest = uploadResults.filter(item => item.kind === "photo" || item.kind === "video")
+      .map(item => ({ storage_path:item.path, original_name:item.file.name, kind:item.kind }));
     const { error: requestError } = await db.from("business_listing_edit_requests").insert({
       listing_id:listing.dbId,
       owner_id:user.id,
@@ -902,16 +910,23 @@
         return `<li><b>${label}:</b> ${link}</li>`;
       }));
       const removedPhotoPaths = new Set(Array.isArray(changes.remove_photo_paths) ? changes.remove_photo_paths : []);
+      const registeredVideos = (listing?.businessVideos || []).map(video => {
+        const removed = removedPhotoPaths.has(video.storage_path);
+        return `<div style="position:relative;opacity:${removed ? ".45" : "1"}"><video src="${escapeHtml(video.url)}" controls preload="metadata" playsinline aria-label="Current business video" style="width:132px;height:80px;border-radius:6px;background:#000"></video>${removed ? '<small style="display:block;color:#9f3029;font-weight:700">Marked for removal</small>' : ""}</div>`;
+      });
       const registeredPhotos = (listing?.businessPhotos || []).map(photo => {
         const removed = removedPhotoPaths.has(photo.storage_path);
         return `<div style="position:relative;opacity:${removed ? ".45" : "1"}"><img src="${escapeHtml(photo.url)}" alt="Current registered business photo" style="width:90px;height:65px;object-fit:cover;border-radius:6px">${removed ? '<small style="display:block;color:#9f3029;font-weight:700">Marked for removal</small>' : ""}</div>`;
       });
       const photos = await Promise.all((request.photo_files || []).map(async photo => {
         const { data } = await db.storage.from("seller-submissions").createSignedUrl(photo.storage_path, 300);
-        return data?.signedUrl ? `<img src="${escapeHtml(data.signedUrl)}" alt="Proposed business photo" style="width:90px;height:65px;object-fit:cover;border-radius:6px">` : "";
+        if (!data?.signedUrl) return "";
+        return photo.kind === "video"
+          ? `<video src="${escapeHtml(data.signedUrl)}" controls preload="metadata" playsinline aria-label="Proposed business video" style="width:132px;height:80px;border-radius:6px;background:#000"></video>`
+          : `<img src="${escapeHtml(data.signedUrl)}" alt="Proposed business photo" style="width:90px;height:65px;object-fit:cover;border-radius:6px">`;
       }));
       const listingLabel = listing?.listingCode || request.listing_id;
-      return `<div class="sumbox"><div><b>${escapeHtml(listing?.name || listingLabel)}</b><span>${escapeHtml(listingLabel)} · ${new Date(request.created_at).toLocaleString()}</span></div><p><b>Proposed changes</b><br>Name: ${escapeHtml(changes.name)} · ${escapeHtml(changes.industry)}<br>Location: ${escapeHtml(changes.area)}, ${escapeHtml(changes.location)}<br>Asking price: ${rm(changes.price)} · Revenue: ${rm(changes.revenue)} · Profit: ${rm(changes.profit)}<br>Years operating: ${escapeHtml(changes.age)} · Employees: ${escapeHtml(changes.employees)}<br>Current registered documents: ${registeredDocLinks.length ? `<ul style="margin:5px 0;padding-left:20px">${registeredDocLinks.join("")}</ul>` : "None on file."}<br>Proposed registration replacement: ${licenseHtml}<br>Description: ${escapeHtml(changes.desc)}</p>${registeredPhotos.length ? `<div style="margin-bottom:10px"><b>Current registered photos</b><div style="display:flex;gap:8px;margin-top:6px">${registeredPhotos.join("")}</div></div>` : ""}${photos.some(Boolean) ? `<div style="margin-bottom:10px"><b>New photos to add</b><div style="display:flex;gap:8px;margin-top:6px">${photos.join("")}</div></div>` : ""}<div style="display:flex;gap:8px"><button class="btn primary" onclick="approveBusinessEditRequest('${escapeHtml(request.id)}')">Approve</button><button class="btn" onclick="rejectBusinessEditRequest('${escapeHtml(request.id)}')">Decline</button></div></div>`;
+      return `<div class="sumbox"><div><b>${escapeHtml(listing?.name || listingLabel)}</b><span>${escapeHtml(listingLabel)} · ${new Date(request.created_at).toLocaleString()}</span></div><p><b>Proposed changes</b><br>Name: ${escapeHtml(changes.name)} · ${escapeHtml(changes.industry)}<br>Location: ${escapeHtml(changes.area)}, ${escapeHtml(changes.location)}<br>Asking price: ${rm(changes.price)} · Revenue: ${rm(changes.revenue)} · Profit: ${rm(changes.profit)}<br>Years operating: ${escapeHtml(changes.age)} · Employees: ${escapeHtml(changes.employees)}<br>Current registered documents: ${registeredDocLinks.length ? `<ul style="margin:5px 0;padding-left:20px">${registeredDocLinks.join("")}</ul>` : "None on file."}<br>Proposed registration replacement: ${licenseHtml}<br>Description: ${escapeHtml(changes.desc)}</p>${registeredPhotos.length ? `<div style="margin-bottom:10px"><b>Current registered photos</b><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">${registeredPhotos.join("")}</div></div>` : ""}${registeredVideos.length ? `<div style="margin-bottom:10px"><b>Current registered videos</b><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">${registeredVideos.join("")}</div></div>` : ""}${photos.some(Boolean) ? `<div style="margin-bottom:10px"><b>New photos and videos to add</b><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">${photos.join("")}</div></div>` : ""}<div style="display:flex;gap:8px"><button class="btn primary" onclick="approveBusinessEditRequest('${escapeHtml(request.id)}')">Approve</button><button class="btn" onclick="rejectBusinessEditRequest('${escapeHtml(request.id)}')">Decline</button></div></div>`;
     }));
     const resendCards = (recentlyReviewed || []).map(request => {
       const listing = businesses.find(item => item.dbId === request.listing_id);

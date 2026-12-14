@@ -828,13 +828,13 @@ details=function(id){
 function editBusiness(id){
  const b=businesses.find(x=>x.id===id);if(!canEditBusiness(b))return toast('Only the listing owner can request edits');
  if(b.pendingEdit)return toast('This listing already has an edit awaiting admin approval');
- setModal('Edit business details',`<p style="color:var(--muted);margin-top:0">Your current listing stays public while an administrator reviews these changes.</p><form onsubmit="submitBusinessEdit(event,${b.id})"><div class="formgrid"><label>Business name<input name="name" required value="${esc(b.name)}"></label><label>Industry<input name="industry" required value="${esc(b.industry)}"></label><label>State / territory<input name="location" required value="${esc(b.location)}"></label><label>Area / town<input name="area" required value="${esc(b.area)}"></label><label>Annual revenue (RM)<input name="revenue" type="number" min="0" required value="${b.revenue}"></label><label>Annual profit (RM)<input name="profit" type="number" required value="${b.profit}"></label><label>Asking price (RM)<input name="price" type="number" min="0" required value="${b.price}"></label><label>Years operating<input name="age" type="number" min="0" step="0.5" value="${b.age}"></label><label>Employees<input name="employees" type="number" min="0" value="${b.employees}"></label><label class="full">Business description<textarea name="desc" rows="4">${esc(b.desc)}</textarea></label><label class="full">Current files on record<div id="existingBusinessFiles" style="margin-top:7px;color:var(--muted)">Loading your current files…</div></label><label class="full">Replace business registration document (optional)<input name="license" type="file" accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp"><small style="display:block;margin-top:5px">Leave empty to keep the latest registered copy. A replacement becomes current after admin approval; other registered files stay on record.</small></label><label class="full">Add or remove business photos (optional)<input name="photos" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" multiple onchange="previewBusinessPhotos(this,'editPhotoPreview')"><small style="display:block;margin-top:5px">Click × on a current photo to remove only that photo. Add 1–8 JPG, PNG or WebP photos (up to 5 MB each); keep 2–8 photos after approval.</small><div id="editPhotoPreview" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"></div></label></div><button class="btn primary" style="width:100%;margin-top:14px">Submit changes for admin approval</button></form>`);
+ setModal('Edit business details',`<p style="color:var(--muted);margin-top:0">Your current listing stays public while an administrator reviews these changes.</p><form onsubmit="submitBusinessEdit(event,${b.id})"><div class="formgrid"><label>Business name<input name="name" required value="${esc(b.name)}"></label><label>Industry<input name="industry" required value="${esc(b.industry)}"></label><label>State / territory<input name="location" required value="${esc(b.location)}"></label><label>Area / town<input name="area" required value="${esc(b.area)}"></label><label>Annual revenue (RM)<input name="revenue" type="number" min="0" required value="${b.revenue}"></label><label>Annual profit (RM)<input name="profit" type="number" required value="${b.profit}"></label><label>Asking price (RM)<input name="price" type="number" min="0" required value="${b.price}"></label><label>Years operating<input name="age" type="number" min="0" step="0.5" value="${b.age}"></label><label>Employees<input name="employees" type="number" min="0" value="${b.employees}"></label><label class="full">Business description<textarea name="desc" rows="4">${esc(b.desc)}</textarea></label><label class="full">Current files on record<div id="existingBusinessFiles" style="margin-top:7px;color:var(--muted)">Loading your current files…</div></label><label class="full">Replace business registration document (optional)<input name="license" type="file" accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp"><small style="display:block;margin-top:5px">Leave empty to keep the latest registered copy. A replacement becomes current after admin approval; other registered files stay on record.</small></label><label class="full">Add or remove business photos and videos (optional)<input name="photos" type="file" accept="${BUSINESS_MEDIA_ACCEPT}" data-min-photos="0" multiple onchange="previewBusinessPhotos(this,'editPhotoPreview')"><small style="display:block;margin-top:5px">Click × on a current photo or video to remove only that file. Keep at least 2 photos after approval; there is no upper limit. Photos: JPG, PNG or WebP up to 5 MB each. Videos: MP4, MOV or WebM up to 50 MB each.</small><div id="editPhotoPreview" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"></div></label></div><button class="btn primary" style="width:100%;margin-top:14px">Submit changes for admin approval</button></form>`);
 }
 function submitBusinessEdit(e,id){
  e.preventDefault();const b=businesses.find(x=>x.id===id);if(!canEditBusiness(b))return toast('Only the listing owner can request edits');
  const f=new FormData(e.target),file=f.get('license'),hasLicense=!!(file&&file.size);
  if(hasLicense&&(!/\.(pdf|jpe?g|png|webp)$/i.test(file.name)||file.size>5*1024*1024))return toast('Use a PDF, JPG, PNG or WebP file up to 5 MB');
- const photoFiles=selectedBusinessPhotos(e.target.elements.photos);if(photoFiles.length===1||photoFiles.length>8)return toast('Upload 2–8 photos to replace the current business photos');if(photoFiles.some(x=>!(/\.(jpe?g|png|webp)$/i.test(x.name))||x.size>5*1024*1024))return toast('Use JPG, PNG or WebP photos up to 5 MB each');
+ const photoFiles=selectedBusinessPhotos(e.target.elements.photos).filter(x=>!isBusinessVideo(x));if(photoFiles.length===1)return toast('Upload at least 2 photos to replace the current business photos');if(photoFiles.some(x=>businessMediaProblem(x)))return toast('Use JPG, PNG or WebP photos up to 5 MB each');
  const changes={name:String(f.get('name')).trim(),industry:String(f.get('industry')).trim(),location:String(f.get('location')).trim(),area:String(f.get('area')).trim(),revenue:+f.get('revenue'),profit:+f.get('profit'),price:+f.get('price'),age:+f.get('age')||0,employees:+f.get('employees')||'N/A',desc:String(f.get('desc')||'').trim()};if(photoFiles.length>=2)changes.businessPhotos=photoFiles.map(photo=>({name:photo.name,url:URL.createObjectURL(photo)}));
  b.pendingEdit={changes,licenseName:hasLicense?file.name:'No replacement document',licenseFile:hasLicense?file:null,submittedAt:new Date().toISOString()};b.editStatus='Pending';
  refreshAll();renderNav();details(id);toast('Changes submitted for admin approval');
@@ -869,6 +869,27 @@ renderNav();refreshAll();
 </script>
 
 <script>
+/* Business media: photos plus a few short videos per listing. Server limits live in the
+   seller-submissions bucket (50 MB/file, image+video types) and review_business_listing_edit. */
+const BUSINESS_MEDIA={minPhotos:2,photoBytes:5*1024*1024,videoBytes:50*1024*1024};
+const BUSINESS_MEDIA_ACCEPT='.jpg,.jpeg,.png,.webp,.mp4,.mov,.webm,image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm';
+const BUSINESS_MEDIA_HINT=`Add as many photos (JPG, PNG or WebP, up to 5 MB each) and videos (MP4, MOV or WebM, up to 50 MB each) as you like, in one or more rounds; remove one with ×.`;
+function isBusinessVideo(file){return /^video\//.test(file.type||'')||/\.(mp4|mov|webm)$/i.test(file.name||'')}
+function businessMediaType(file){if(file.type)return file.type;const ext=(String(file.name).match(/\.([a-z0-9]+)$/i)||[])[1]||'';return ({jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',webp:'image/webp',mp4:'video/mp4',mov:'video/quicktime',webm:'video/webm'})[ext.toLowerCase()]}
+function businessMediaProblem(file){
+ if(isBusinessVideo(file))return /\.(mp4|mov|webm)$/i.test(file.name)&&file.size<=BUSINESS_MEDIA.videoBytes?'':'Videos must be MP4, MOV or WebM and no larger than 50 MB.';
+ return /\.(jpe?g|png|webp)$/i.test(file.name)&&file.size<=BUSINESS_MEDIA.photoBytes?'':'Photos must be JPG, PNG or WebP and no larger than 5 MB.';
+}
+function splitBusinessMedia(files){return {photos:files.filter(f=>!isBusinessVideo(f)),videos:files.filter(isBusinessVideo)}}
+function businessMediaCountProblem(files,{requirePhotos=true}={}){
+ const {photos}=splitBusinessMedia(files);
+ if(requirePhotos&&photos.length<BUSINESS_MEDIA.minPhotos)return `Add at least ${BUSINESS_MEDIA.minPhotos} business photos.`;
+ const bad=files.map(businessMediaProblem).find(Boolean);return bad||'';
+}
+function businessVideoGallery(videos,label){
+ if(!videos||!videos.length)return '';
+ return `<div class="business-video-gallery" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px;margin:0 0 18px">${videos.map((video,i)=>`<video controls preload="metadata" playsinline src="${esc(video.url)}" aria-label="${esc(label)} video ${i+1}" style="width:100%;max-height:260px;border-radius:8px;background:#000"></video>`).join('')}</div>`;
+}
 function selectedBusinessPhotos(input){
  const state=window._businessPhotoSelections&&window._businessPhotoSelections[input.dataset.photoPickerId];
  return state&&state.input===input?state.files.slice():Array.from(input.files||[]);
@@ -878,24 +899,35 @@ function previewBusinessPhotos(input,targetId){
  const old=window._businessPhotoSelections[targetId];
  const state=old&&old.input===input?old:{input,files:Array.from(input.files||[])};
  const incoming=Array.from(input.files||[]),valid=[],bad=[];
- incoming.forEach(file=>{if(!(/\.(jpe?g|png|webp)$/i.test(file.name))||file.size>5*1024*1024)bad.push(file.name);else if(!state.files.some(x=>x.name===file.name&&x.size===file.size&&x.lastModified===file.lastModified))valid.push(file)});
- const merged=state.files.concat(valid),limited=merged.slice(0,8);if(merged.length>8)toast('You can add up to 8 business photos.');if(bad.length)toast('Photos must be JPG, PNG or WebP and no larger than 5 MB.');
+ const allowVideo=input.dataset.allowVideo!=='false';
+ incoming.forEach(file=>{const problem=!allowVideo&&isBusinessVideo(file)?'Videos can be added after your listing is approved, from Edit business details.':businessMediaProblem(file);if(problem)bad.push(problem);else if(!state.files.some(x=>x.name===file.name&&x.size===file.size&&x.lastModified===file.lastModified))valid.push(file)});
+ const limited=state.files.concat(valid);if(bad.length)toast(bad[0]);
  state.files=limited;state.input=input;window._businessPhotoSelections[targetId]=state;input.dataset.photoPickerId=targetId;
  try{const transfer=new DataTransfer();state.files.forEach(file=>transfer.items.add(file));input.files=transfer.files}catch(_){/* Keep the selection in memory as a fallback for supported submission handlers. */}
- input.setCustomValidity(state.files.length<2?'Add at least 2 business photos.':'');
+ updateBusinessMediaValidity(state);
  renderBusinessPhotoSelection(targetId);
+}
+function updateBusinessMediaValidity(state){
+ const photos=splitBusinessMedia(state.files).photos.length,needed=state.input.required||state.files.length>0;
+ state.input.setCustomValidity(needed&&photos<BUSINESS_MEDIA.minPhotos&&state.input.dataset.minPhotos!=='0'?`Add at least ${BUSINESS_MEDIA.minPhotos} business photos.`:'');
 }
 function renderBusinessPhotoSelection(targetId){
  const state=window._businessPhotoSelections&&window._businessPhotoSelections[targetId],box=document.getElementById(targetId);if(!state||!box)return;
  window._businessPhotoPreviewUrls=window._businessPhotoPreviewUrls||{};(window._businessPhotoPreviewUrls[targetId]||[]).forEach(url=>URL.revokeObjectURL(url));
- const urls=[];box.innerHTML=state.files.map((file,index)=>{const url=URL.createObjectURL(file);urls.push(url);return `<div style="position:relative;width:90px"><img src="${url}" alt="${esc(file.name)}" style="width:90px;height:68px;object-fit:cover;border-radius:7px"><button type="button" aria-label="Remove ${esc(file.name)}" title="Remove photo" onclick="removeBusinessPhoto('${targetId}',${index})" style="position:absolute;top:3px;right:3px;border:0;border-radius:50%;width:23px;height:23px;background:#fff;color:#17345b;font-weight:700;cursor:pointer">×</button><small style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(file.name)}</small></div>`}).join('')+`<small style="align-self:center;color:var(--muted)">${state.files.length}/8 photos selected</small>`;
+ const urls=[];box.innerHTML=state.files.map((file,index)=>{const url=URL.createObjectURL(file);urls.push(url);return `<div style="position:relative;width:90px">${isBusinessVideo(file)?`<video src="${url}#t=0.1" muted playsinline preload="metadata" aria-label="${esc(file.name)}" style="width:90px;height:68px;object-fit:cover;border-radius:7px;background:#000"></video><span style="position:absolute;left:4px;bottom:22px;background:#000a;color:#fff;font-size:10px;font-weight:700;border-radius:4px;padding:1px 4px">▶ Video</span>`:`<img src="${url}" alt="${esc(file.name)}" style="width:90px;height:68px;object-fit:cover;border-radius:7px">`}<button type="button" aria-label="Remove ${esc(file.name)}" title="Remove file" onclick="removeBusinessPhoto('${targetId}',${index})" style="position:absolute;top:3px;right:3px;border:0;border-radius:50%;width:23px;height:23px;background:#fff;color:#17345b;font-weight:700;cursor:pointer">×</button><small style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(file.name)}</small></div>`}).join('')+(()=>{const m=splitBusinessMedia(state.files);return `<small style="align-self:center;color:var(--muted)">${m.photos.length} photo${m.photos.length===1?'':'s'} · ${m.videos.length} video${m.videos.length===1?'':'s'} selected</small>`})();
  window._businessPhotoPreviewUrls[targetId]=urls;
 }
 function removeBusinessPhoto(targetId,index){
  const state=window._businessPhotoSelections&&window._businessPhotoSelections[targetId];if(!state)return;
  state.files.splice(index,1);try{const transfer=new DataTransfer();state.files.forEach(file=>transfer.items.add(file));state.input.files=transfer.files}catch(_){}
- state.input.setCustomValidity(state.files.length<2?'Add at least 2 business photos.':'');renderBusinessPhotoSelection(targetId);
+ updateBusinessMediaValidity(state);renderBusinessPhotoSelection(targetId);
 }
+const _openModalBusinessMedia=openModal;
+openModal=function(type){
+ const result=_openModalBusinessMedia.apply(this,arguments);
+ if(type==='sell'){const input=document.querySelector('#modalContent input[name="business_photos"]');if(input){input.accept=BUSINESS_MEDIA_ACCEPT;const label=input.closest('label');if(label&&label.firstChild&&label.firstChild.nodeType===3)label.firstChild.textContent='Business photos and videos (minimum 2 photos)';const hint=label&&label.querySelector('small');if(hint)hint.textContent=BUSINESS_MEDIA_HINT}}
+ return result;
+};
 const _cardBusinessPhotos=card;
 card=function(b){let html=_cardBusinessPhotos(b);if(b.businessPhotos&&b.businessPhotos.length)html=html.replace(`src="${coverFor(b)}"`,`src="${b.businessPhotos[0].url}"`);return html};
 function stepBusinessDetailPhoto(id,step){
@@ -909,11 +941,13 @@ function stepBusinessDetailPhoto(id,step){
 }
 const _detailsBusinessPhotos=details;
 details=function(id){
- _detailsBusinessPhotos(id);const b=businesses.find(x=>x.id===id);if(!b||!b.businessPhotos||!b.businessPhotos.length)return;
+ _detailsBusinessPhotos(id);const b=businesses.find(x=>x.id===id);if(!b)return;
+ const videoHtml=businessVideoGallery(b.businessVideos,pubName(b));if(videoHtml){const anchor=document.querySelector('#modalContent .detailhero');if(anchor)anchor.insertAdjacentHTML('afterend',videoHtml)}
+ if(!b.businessPhotos||!b.businessPhotos.length)return;
  const box=document.getElementById('modalContent'),hero=box.querySelector('.detailhero img');if(hero){hero.src=b.businessPhotos[0].url;hero.dataset.photoIndex='0'}
  const heroBox=box.querySelector('.detailhero');if(heroBox&&b.businessPhotos.length>1){
   heroBox.insertAdjacentHTML('beforeend',`<button type="button" class="detail-photo-arrow detail-photo-prev" aria-label="Previous business photo" title="Previous photo" onclick="stepBusinessDetailPhoto(${b.id},-1)">‹</button><button type="button" class="detail-photo-arrow detail-photo-next" aria-label="Next business photo" title="Next photo" onclick="stepBusinessDetailPhoto(${b.id},1)">›</button>`);
-  heroBox.insertAdjacentHTML('afterend',`<div class="business-photo-gallery" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px;margin:-8px 0 18px">${b.businessPhotos.slice(0,8).map((photo,i)=>`<img data-photo-index="${i}" src="${photo.url}" alt="${esc(pubName(b))} business photo ${i+1}" style="width:100%;height:86px;object-fit:cover;border-radius:8px;cursor:zoom-in;${i===0?'outline:3px solid var(--teal);outline-offset:2px':''}">`).join('')}</div>`);
+  heroBox.insertAdjacentHTML('afterend',`<div class="business-photo-gallery" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px;margin:-8px 0 18px">${b.businessPhotos.map((photo,i)=>`<img data-photo-index="${i}" src="${photo.url}" alt="${esc(pubName(b))} business photo ${i+1}" style="width:100%;height:86px;object-fit:cover;border-radius:8px;cursor:zoom-in;${i===0?'outline:3px solid var(--teal);outline-offset:2px':''}">`).join('')}</div>`);
  }
 };
 </script>
@@ -1155,11 +1189,11 @@ function cancelSellerListing(id){
 function replaceListingPhotos(id){
  const b=businesses.find(x=>x.id===id);if(!b||!canEditBusiness(b))return toast('You can only update your own listing');
  if(b.publicationStatus==='approved')return editBusiness(id);
- setModal('Replace business photos',`<p style="color:var(--muted);margin-top:0">The listing will remain under review. An administrator will review the replacement photos with it.</p><form onsubmit="saveReplacementPhotos(event,${b.id})"><label class="full">Business photos (2–8)<input name="business_photos" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" multiple required onchange="previewBusinessPhotos(this,'replacementPhotoPreview')"><small style="display:block;margin-top:5px">Add the corrected photos in one or more rounds. Remove any with ×. JPG, PNG or WebP up to 5 MB each.</small><div id="replacementPhotoPreview" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"></div></label><button class="btn primary" style="width:100%;margin-top:14px">Save replacement photos</button></form>`);
+ setModal('Replace business photos',`<p style="color:var(--muted);margin-top:0">The listing will remain under review. An administrator will review the replacement photos with it.</p><form onsubmit="saveReplacementPhotos(event,${b.id})"><label class="full">Business photos (at least 2)<input name="business_photos" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" data-allow-video="false" multiple required onchange="previewBusinessPhotos(this,'replacementPhotoPreview')"><small style="display:block;margin-top:5px">Add the corrected photos in one or more rounds. Remove any with ×. JPG, PNG or WebP up to 5 MB each.</small><div id="replacementPhotoPreview" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"></div></label><button class="btn primary" style="width:100%;margin-top:14px">Save replacement photos</button></form>`);
 }
 function saveReplacementPhotos(e,id){
  e.preventDefault();const b=businesses.find(x=>x.id===id);if(!b||!canEditBusiness(b))return toast('You can only update your own listing');
- const files=selectedBusinessPhotos(e.target.elements.business_photos);if(files.length<2||files.length>8)return toast('Upload 2–8 business photos');
+ const files=selectedBusinessPhotos(e.target.elements.business_photos);if(files.length<2)return toast('Upload at least 2 business photos');
  if(files.some(x=>!(/\.(jpe?g|png|webp)$/i.test(x.name))||x.size>5*1024*1024))return toast('Use JPG, PNG or WebP photos up to 5 MB each');
  (b.businessPhotos||[]).forEach(p=>{try{URL.revokeObjectURL(p.url)}catch(_){}});b.businessPhotos=files.map(file=>({name:file.name,url:URL.createObjectURL(file)}));if(b.publicationStatus==='rejected'){b.publicationStatus='pending';b.tag='Pending review';b.reviewNote=''}
  refreshAll();renderMode();setModal('Photos updated',`<p>The corrected photos are saved to your listing and will be included in admin review.</p><button class="btn primary" style="width:100%" onclick="myAccount()">Back to my account</button>`);
