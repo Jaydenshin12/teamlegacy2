@@ -508,6 +508,25 @@
     setModal("Inquiry sent", '<div class="ok"><div class="tick">✓</div><h2>Thank you</h2><p style="color:var(--muted)">Your inquiry has been sent securely.</p></div><button class="btn primary" style="width:100%" onclick="closeModal()">Done</button>');
   };
 
+  const EMAIL_TYPE_LABELS = {
+    listing_approved:"Listing approved",
+    listing_rejected:"Listing declined",
+    edit_approved:"Listing edit approved",
+    edit_rejected:"Listing edit declined",
+    admin_new_listing:"Admin alert: new listing",
+    admin_new_edit:"Admin alert: edit request"
+  };
+  // Seller emails that an admin can resend. Admin alerts are sent by the seller's
+  // own submission, so they have no retry.
+  function emailRetryTarget(row) {
+    if (row.email_type === "listing_approved") return { functionName:"send-listing-approved-email", body:{ listingId:row.listing_id } };
+    if (row.email_type === "listing_rejected") return { functionName:"send-listing-declined-email", body:{ listingId:row.listing_id } };
+    if (row.email_type === "edit_approved" || row.email_type === "edit_rejected") {
+      return { functionName:"send-business-edit-approved-email", body:{ requestId:row.edit_request_id, action:row.email_type === "edit_rejected" ? "rejected" : "approved" } };
+    }
+    return null;
+  }
+
   adminDashboard = async function () {
     if (!admin) return toast("Administrator access is required.");
     const count = (table, column, value) => db.from(table).select("id", { count:"exact", head:true }).eq(column, value);
@@ -527,12 +546,12 @@
     const emailLogs = results[7].data || [];
     const tile = (label, value, color) => '<div style="border:1px solid var(--line);border-radius:12px;padding:16px;background:#fff"><div style="color:var(--muted);font-size:13px">' + label + '</div><strong style="display:block;font-size:28px;color:' + color + ';margin-top:4px">' + value + '</strong></div>';
     const emailRows = emailLogs.map(row => {
-      const label = row.email_type === "listing_approved" ? "Listing approved" : row.email_type === "edit_rejected" ? "Edit declined" : "Edit approved";
+      const label = EMAIL_TYPE_LABELS[row.email_type] || row.email_type;
       const status = row.status === "accepted" ? "Accepted by Resend" : row.status === "failed" ? "Failed" : "Sending";
       const color = row.status === "accepted" ? "#16845b" : row.status === "failed" ? "#bd4454" : "#b98227";
       const date = new Date(row.status === "sending" ? row.created_at : (row.updated_at || row.created_at)).toLocaleString();
       const error = row.status === "failed" ? '<p style="margin:7px 0 0;color:#a33142;font-size:13px">' + escapeHtml(row.error_message || "No error details recorded.") + '</p>' : "";
-      const retry = row.status === "failed" ? '<button class="btn small" style="margin-top:9px" onclick="retryEmailDelivery(\'' + escapeHtml(row.id) + '\')">Retry email</button>' : "";
+      const retry = row.status === "failed" && !String(row.email_type).startsWith("admin_") ? '<button class="btn small" style="margin-top:9px" onclick="retryEmailDelivery(\'' + escapeHtml(row.id) + '\')">Retry email</button>' : "";
       return '<article style="border:1px solid var(--line);border-radius:10px;padding:13px 15px;margin-bottom:9px"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><strong>' + escapeHtml(label + " · " + (row.listing_code || "Listing")) + '</strong><span style="color:' + color + ';font-weight:700">' + escapeHtml(status) + '</span></div><div style="margin-top:5px;color:var(--muted);font-size:13px">' + escapeHtml(row.recipient || "No recipient email") + ' · ' + escapeHtml(date) + '</div>' + error + retry + '</article>';
     }).join("");
     const content = [
@@ -559,14 +578,9 @@
       .select("id,listing_id,edit_request_id,email_type,status").eq("id", logId).maybeSingle();
     if (error) return showError(error, "Could not load the email attempt.");
     if (!row || row.status !== "failed") return toast("Only failed email attempts can be retried.");
-    let result;
-    if (row.email_type === "listing_approved") {
-      result = await db.functions.invoke("send-listing-approved-email", { body:{ listingId:row.listing_id } });
-    } else {
-      result = await db.functions.invoke("send-business-edit-approved-email", {
-        body:{ requestId:row.edit_request_id, action:row.email_type === "edit_rejected" ? "rejected" : "approved" }
-      });
-    }
+    const target = emailRetryTarget(row);
+    if (!target) return toast("This email type cannot be retried.");
+    const result = await db.functions.invoke(target.functionName, { body:target.body });
     await adminDashboard();
     if (result.error) return toast(await functionErrorMessage(result.error, "The email retry failed. See the attempt history for details."));
     toast("Resend accepted the email request. Check the attempt history for its status.");
@@ -602,6 +616,14 @@
 
     setModal("Buyer inquiries", cards || '<p style="color:var(--muted)">There are no inquiries yet.</p>');
   };
+
+  // Email the marketplace admins about a new submission. Best effort: the
+  // seller's submission is already saved, so a failed alert never blocks them.
+  function alertAdminsOfSubmission(body) {
+    db.functions.invoke("notify-admins-new-submission", { body })
+      .then(({ error }) => { if (error) console.warn("Admin alert was not sent.", error); })
+      .catch(error => console.warn("Admin alert was not sent.", error));
+  }
 
   submitListing = async function (event) {
     event.preventDefault();
@@ -673,6 +695,7 @@
     }
 
     setProgress("");
+    alertAdminsOfSubmission({ kind:"listing", listingId });
     window._listingRefreshPromise = refreshListings().catch(error => {
       console.warn("Listing saved; refresh failed", error);
     });
@@ -735,12 +758,7 @@
       .select("id,listing_code,email_type,status,error_message,created_at,listing_id,edit_request_id")
       .order("created_at", { ascending:false }).limit(30);
     if (error) return showError(error, "Could not load email delivery history.");
-    const label = {
-      listing_approved:"Listing approved",
-      listing_rejected:"Listing declined",
-      edit_approved:"Listing edit approved",
-      edit_rejected:"Listing edit declined"
-    };
+    const label = EMAIL_TYPE_LABELS;
     const statusLabel = status => status === "accepted" ? "Accepted by provider" : status === "failed" ? "Failed" : "Sending";
     const statusColor = status => status === "accepted" ? "#167f58" : status === "failed" ? "#b42318" : "#9a6700";
     const cards = (data || []).map(item => `<div class="sumbox" style="margin-bottom:10px">
@@ -749,7 +767,7 @@
         <b style="color:${statusColor(item.status)};white-space:nowrap">${statusLabel(item.status)}</b>
       </div>
       ${item.error_message ? `<p style="margin:8px 0;color:#8a3530;overflow-wrap:anywhere">${escapeHtml(String(item.error_message).slice(0,500))}</p>` : ""}
-      ${item.status === "failed" ? `<button class="btn small" onclick="retryAdminEmailDelivery('${escapeHtml(item.id)}')">Retry email</button>` : ""}
+      ${item.status === "failed" && emailRetryTarget(item) ? `<button class="btn small" onclick="retryAdminEmailDelivery('${escapeHtml(item.id)}')">Retry email</button>` : ""}
     </div>`).join("");
     setModal("Email delivery history", `<p style="color:var(--muted);margin-top:0">Latest 30 attempts. “Accepted by provider” means Resend accepted the message; it does not confirm inbox delivery.</p>${cards || "<p>No email attempts have been recorded yet.</p>"}<button class="btn" style="width:100%;margin-top:10px" onclick="adminListingQueue()">Back to business approvals</button>`);
   };
@@ -760,15 +778,9 @@
       .select("id,listing_id,edit_request_id,email_type,status").eq("id", logId).maybeSingle();
     if (error) return showError(error, "Could not look up this email attempt.");
     if (!item || item.status !== "failed") return toast("Only failed email attempts can be retried.");
-    let functionName = "", body = {};
-    if (item.email_type === "listing_approved") {
-      functionName = "send-listing-approved-email"; body = { listingId:item.listing_id };
-    } else if (item.email_type === "listing_rejected") {
-      functionName = "send-listing-declined-email"; body = { listingId:item.listing_id };
-    } else if (item.email_type === "edit_approved" || item.email_type === "edit_rejected") {
-      functionName = "send-business-edit-approved-email";
-      body = { requestId:item.edit_request_id, action:item.email_type === "edit_rejected" ? "rejected" : "approved" };
-    } else return toast("This email type cannot be retried from the history.");
+    const target = emailRetryTarget(item);
+    if (!target) return toast("This email type cannot be retried from the history.");
+    const { functionName, body } = target;
     if (!confirm("Retry this email to the seller?")) return;
     const { error: sendError } = await db.functions.invoke(functionName, { body });
     if (sendError) return toast(await functionErrorMessage(sendError, "Could not resend the email."));
@@ -859,20 +871,21 @@
     const licensePath = uploadResults.find(item => item.kind === "license")?.path || null;
     const photoFilesForRequest = uploadResults.filter(item => item.kind === "photo" || item.kind === "video")
       .map(item => ({ storage_path:item.path, original_name:item.file.name, kind:item.kind }));
-    const { error: requestError } = await db.from("business_listing_edit_requests").insert({
+    const { data: editRequest, error: requestError } = await db.from("business_listing_edit_requests").insert({
       listing_id:listing.dbId,
       owner_id:user.id,
       proposed_changes:changes,
       license_storage_path:licensePath,
       license_original_name:hasLicense ? licenseFile.name : null,
       photo_files:photoFilesForRequest
-    });
+    }).select("id").single();
     if (requestError) {
       await storage.remove(uploadedPaths);
       restoreSubmitButton();
       if (requestError.code === "23505") return toast("This listing already has an edit awaiting admin approval.");
       return showError(requestError, "Could not submit changes for admin approval.");
     }
+    alertAdminsOfSubmission({ kind:"edit", listingId:listing.dbId, requestId:editRequest.id });
     listing.pendingEdit = {
       changes,
       licenseName:hasLicense ? licenseFile.name : "No replacement document",
@@ -1053,6 +1066,7 @@
         ...(text => ({ p_description:text.desc, p_overview:text.overview, p_highlights:text.highlights, p_succession_context:text.succession_context, p_included_assets:text.included_assets }))(listingText(form))
       });
       if (error) return showError(error, "Could not resubmit this listing.");
+      alertAdminsOfSubmission({ kind:"listing", listingId:listing.dbId, resubmitted:true });
       try { await refreshListings(); } catch (refreshError) {
         console.warn("The listing was resubmitted, but its status could not be refreshed.", refreshError);
         return toast("Your revised listing was sent for review. Refresh the page to see its status.");
