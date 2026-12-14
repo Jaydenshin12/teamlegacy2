@@ -470,7 +470,6 @@
   const WHATSAPP_CONTACT_NUMBER = "60193268808";
   contactUs = async function (listingId) {
     if (!user) return authModal("login", () => contactUs(listingId));
-    if (!["Buyer","Both"].includes(user.role)) return toast("A buyer account is required to contact about this listing.");
     const listing = businesses.find(item => String(item.id) === String(listingId));
     if (!listing) return toast("This listing is no longer available.");
     const details = [
@@ -482,7 +481,12 @@
     const message = `Hi thankyounext, I'm interested in this listing:\n${details}\nPlease share more details.`;
     const chatUrl = `https://wa.me/${WHATSAPP_CONTACT_NUMBER}?text=${encodeURIComponent(message)}`;
 
-    if (listing.dbId) {
+    // Open WhatsApp first, in a new tab, so a slow or failed save never blocks the chat.
+    const chatWindow = window.open(chatUrl, "_blank");
+    if (chatWindow) chatWindow.opener = null;
+    else window.location.assign(chatUrl);
+
+    if (listing.dbId && ["Buyer","Both"].includes(user.role)) {
       const contactedAt = new Date().toISOString();
       const {error} = await db.from("buyer_listing_interests").upsert({
         buyer_id:user.id, listing_id:listing.dbId, contacted_at:contactedAt
@@ -493,7 +497,6 @@
         listing.contactedAt = contactedAt;
       }
     }
-    window.location.assign(chatUrl);
   };
   submitContact = async function (event) {
     event.preventDefault();
