@@ -155,7 +155,7 @@
     let privateRows = [], files = [], reviewNotes = [];
     if (user && ids.length) {
       const [{ data: p, error: pe }, { data: f, error: fe }, { data: n, error: ne }] = await Promise.all([
-        db.from("business_listing_private").select("listing_id,business_name").in("listing_id", ids),
+        db.from("business_listing_private").select("listing_id,business_name,contact_email").in("listing_id", ids),
         db.from("listing_files").select("listing_id,file_kind,document_kind,storage_path,original_name").in("listing_id", ids),
         db.from("business_listing_review_notes").select("listing_id,admin_note").in("listing_id", ids)
       ]);
@@ -183,7 +183,7 @@
       const p = privateById.get(row.id), photos = (fileGroups.get(row.id) || []).filter(file => file.file_kind === "photo").map(file => ({ name:file.original_name, url:photoUrls.get(file.storage_path), storage_path:file.storage_path })).filter(file => file.url);
       const videos = (fileGroups.get(row.id) || []).filter(file => file.file_kind === "video").map(file => ({ name:file.original_name, url:photoUrls.get(file.storage_path), storage_path:file.storage_path })).filter(file => file.url);
       return {
-        id: -(i + 1), dbId: row.id, listingCode:row.listing_code, ownerId:row.owner_id, adminNote:reviewNoteById.get(row.id) || "", contactedAt:contactedListingIds.get(row.id) || null, name: p?.business_name || row.anonymous_title,
+        id: -(i + 1), dbId: row.id, listingCode:row.listing_code, ownerId:row.owner_id, adminNote:reviewNoteById.get(row.id) || "", contactedAt:contactedListingIds.get(row.id) || null, name: p?.business_name || row.anonymous_title, contactEmail: p?.contact_email || "",
         anon: `${row.industry} business`, industry: row.industry, location: row.state, area: row.area,
         price: Number(row.asking_price), revenue: Number(row.annual_revenue), profit: Number(row.annual_profit),
         employees: row.employees ?? "N/A", age: Number(row.years_operating), tag: row.publication_status === "approved" ? "New listing" : "Pending review",
@@ -493,7 +493,10 @@
         listing.contactedAt = contactedAt;
       }
     }
-    window.location.assign(chatUrl);
+    const touch = window.matchMedia?.("(pointer: coarse)").matches;
+    const opened = touch ? null : window.open(chatUrl, "_blank");
+    if (opened) opened.opener = null;
+    else window.location.assign(chatUrl);
   };
   submitContact = async function (event) {
     event.preventDefault();
@@ -648,7 +651,7 @@
         }
       });
       const outcomes = await Promise.allSettled([
-        db.from("business_listing_private").insert({ listing_id:listingId, owner_id:user.id, business_name:String(values.bname).trim() }),
+        db.from("business_listing_private").insert({ listing_id:listingId, owner_id:user.id, business_name:String(values.bname).trim(), contact_email:String(values.contact_email || user.email || "").trim() || null }),
         ...workers
       ]);
       const privateResult = outcomes[0];
@@ -716,7 +719,7 @@
       declineNotes = data || [];
     }
     const declineNoteById = new Map(declineNotes.map(row => [row.listing_id, row.admin_note]));
-    const pendingCards = pending.map(b => `<div class="sumbox"><div><b>${escapeHtml(b.name)}</b><span>${escapeHtml(b.industry)} · ${escapeHtml(b.area)}, ${escapeHtml(b.location)}</span></div><p>Asking ${rm(b.price)} · Revenue ${rm(b.revenue)} · Profit ${rm(b.profit)}</p><div style="display:flex;gap:8px;flex-wrap:wrap">${(b.listingFiles || []).map(file => `<button class="btn small" onclick="openSupabaseListingFile('${escapeHtml(file.storage_path)}')">Review ${file.file_kind === "photo" ? "photo" : file.file_kind === "video" ? "video" : "document"}</button>`).join("")}</div><div style="display:flex;gap:8px;margin-top:10px"><button class="btn primary" onclick="approveBusinessListing('${b.id}')">Approve listing</button><button class="btn" onclick="rejectBusinessListing('${b.id}')">Decline</button></div></div>`).join("");
+    const pendingCards = pending.map(b => `<div class="sumbox"><div><b>${escapeHtml(b.name)}</b><span>${escapeHtml(b.industry)} · ${escapeHtml(b.area)}, ${escapeHtml(b.location)}</span></div><p>Asking ${rm(b.price)} · Revenue ${rm(b.revenue)} · Profit ${rm(b.profit)}</p>${b.contactEmail ? `<p style="margin:4px 0;color:var(--muted)">Contact email: ${escapeHtml(b.contactEmail)}</p>` : ""}<div style="display:flex;gap:8px;flex-wrap:wrap">${(b.listingFiles || []).map(file => `<button class="btn small" onclick="openSupabaseListingFile('${escapeHtml(file.storage_path)}')">Review ${file.file_kind === "photo" ? "photo" : file.file_kind === "video" ? "video" : "document"}</button>`).join("")}</div><div style="display:flex;gap:8px;margin-top:10px"><button class="btn primary" onclick="approveBusinessListing('${b.id}')">Approve listing</button><button class="btn" onclick="rejectBusinessListing('${b.id}')">Decline</button></div></div>`).join("");
     const approvedCards = approved.map(b => `<div class="sumbox"><div><b>${escapeHtml(b.listingCode || b.name)}</b><span>${escapeHtml(b.industry)} · ${escapeHtml(b.area)}, ${escapeHtml(b.location)}</span></div><button class="btn small" style="margin-top:10px" onclick="sendApprovalEmailForListing('${escapeHtml(b.dbId)}')">Send approval email</button></div>`).join("");
     const rejectedCards = (rejectedRows || []).filter(row => String(declineNoteById.get(row.id) || "").trim()).map(row => `<div class="sumbox"><div><b>${escapeHtml(row.listing_code || row.id)}</b><span>${escapeHtml(row.industry)} · ${escapeHtml(row.area)}, ${escapeHtml(row.state)}</span></div><p style="margin:8px 0;color:var(--muted)">Feedback saved: ${escapeHtml(declineNoteById.get(row.id))}</p><button class="btn small" onclick="sendDeclineEmailForListing('${escapeHtml(row.id)}')">Send decline email</button></div>`).join("");
     const body = (pendingCards || "<p>No listing submissions are waiting for review.</p>") +
