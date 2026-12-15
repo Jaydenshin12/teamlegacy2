@@ -23,6 +23,15 @@
   function isBuyer() { var u = currentUser(); return !!(u && (u.role === "Buyer" || u.role === "Both")); }
   function isSeller() { var u = currentUser(); return !!(u && (u.role === "Seller" || u.role === "Both")); }
   // A saved Supabase session means a returning member is about to be signed in.
+  // Signed-in people: also keep "member tour seen" on the account, so a new phone or browser doesn't show it again.
+  function accountSawTour() { var u = currentUser(); return !!(u && u.tourSeen); }
+  function saveTourSeenToAccount() {
+    var u = currentUser(), db = window.thankyounextDb;
+    if (!u || u.tourSeen || !db || !db.auth) return;
+    u.tourSeen = true;
+    try { db.auth.updateUser({ data: { tyn_member_tour_seen: true } }).catch(function () {}); } catch (e) {}
+  }
+
   function hasSavedSession() {
     try { for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (/^sb-.*-auth-token$/.test(k)) return true; } } catch (e) {}
     return false;
@@ -314,6 +323,7 @@
     if (!u && hasSavedSession() && ++autoTries < 6) return scheduleAutoTour(1500); // let the sign-in finish first
     var kind = u ? "member" : "visitor";
     if (u) remember(KEY_VISITOR); // signed-in people don't need the visitor tour later
+    if (kind === "member" && accountSawTour()) remember(KEY_MEMBER);
     if (remembered(kind === "member" ? KEY_MEMBER : KEY_VISITOR)) return;
     if (modalOpen() || (typeof curPage !== "undefined" && curPage !== "home")) {
       if (++autoTries < 20) scheduleAutoTour(3000); // try again once the window is closed
@@ -324,6 +334,9 @@
       return;
     }
     autoTries = 0;
+    // Count the tour as seen as soon as it opens, so leaving or refreshing halfway doesn't bring it back.
+    remember(kind === "member" ? KEY_MEMBER : KEY_VISITOR);
+    if (kind === "member") saveTourSeenToAccount();
     startTour(kind);
   }
 
@@ -335,7 +348,7 @@
     var u = currentUser(), id = u ? (u.id || u.email || "signed-in") : null;
     if (id !== lastUserId) {
       lastUserId = id;
-      if (u && !isAdminUser() && !remembered(KEY_MEMBER)) { autoTries = 0; scheduleAutoTour(1200); }
+      if (u && !isAdminUser() && !remembered(KEY_MEMBER) && !accountSawTour()) { autoTries = 0; scheduleAutoTour(1200); }
     }
     if (tour) requestAnimationFrame(place);
     return result;
