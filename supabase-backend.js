@@ -85,7 +85,8 @@
       id: sessionUser.id,
       name: profile?.full_name || sessionUser.user_metadata?.full_name || sessionUser.email?.split("@")[0] || "Member",
       email: sessionUser.email || "",
-      role: admin ? "Admin" : (profile?.role || "Buyer")
+      role: admin ? "Admin" : (profile?.role || "Buyer"),
+      tourSeen: !!sessionUser.user_metadata?.tyn_member_tour_seen
     } : null;
     renderNav();
     if (typeof renderMode === "function") renderMode();
